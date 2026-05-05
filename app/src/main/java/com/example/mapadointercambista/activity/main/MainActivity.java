@@ -28,9 +28,11 @@ import com.example.mapadointercambista.activity.auth.LoginActivity;
 import com.example.mapadointercambista.activity.chatbot.ChatbotActivity;
 import com.example.mapadointercambista.activity.destinos.DestinosActivity;
 import com.example.mapadointercambista.activity.forum.ForumActivity;
+import com.example.mapadointercambista.activity.pacotes.PacotesActivity;
 import com.example.mapadointercambista.adapter.destino.DestinoAdapter;
 import com.example.mapadointercambista.adapter.forum.PostForumAdapter;
 import com.example.mapadointercambista.adapter.home.CarrosselAdapter;
+import com.example.mapadointercambista.adapter.pacote.PacoteAdapter;
 import com.example.mapadointercambista.model.destino.Destino;
 import com.example.mapadointercambista.model.destino.DestinoRepository;
 import com.example.mapadointercambista.model.destino.DestinoStorage;
@@ -38,6 +40,9 @@ import com.example.mapadointercambista.model.destino.FavoritosStorage;
 import com.example.mapadointercambista.model.forum.ForumRepository;
 import com.example.mapadointercambista.model.forum.ForumStorage;
 import com.example.mapadointercambista.model.forum.PostForum;
+import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
+import com.example.mapadointercambista.model.pacote.PacoteRepository;
+import com.example.mapadointercambista.model.pacote.PacoteStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.util.AnimationUtils;
@@ -51,28 +56,28 @@ import java.util.List;
 public class MainActivity extends AppCompatActivity {
 
     private static final long AUTO_SLIDE_DELAY_MS = 4500L;
-    private static final int LIMITE_DESTINOS_HOME = 3;
+    private static final int LIMITE_PACOTES_HOME = 3;
     private static final int LIMITE_POSTS_HOME = 3;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final List<Destino> destinosHome = new ArrayList<>();
+    private final List<PacoteIntercambio> pacotesHome = new ArrayList<>();
     private final List<PostForum> postsHome = new ArrayList<>();
     private final List<Destino> favoritosHome = new ArrayList<>();
-    private final List<Destino> todosDestinosHome = new ArrayList<>();
+    private final List<PacoteIntercambio> todosPacotesHome = new ArrayList<>();
     private final List<PostForum> todosPostsHome = new ArrayList<>();
     private final List<Destino> todosFavoritosHome = new ArrayList<>();
     private Runnable autoSlideRunnable;
     private ViewPager2 carrossel;
-    private RecyclerView listaDestinos;
+    private RecyclerView listaPacotesHome;
     private RecyclerView listaForum;
     private RecyclerView listaFavoritosHome;
-    private DestinoAdapter adapterDestinos;
+    private PacoteAdapter adapterPacotes;
     private PostForumAdapter adapterForum;
     private DestinoAdapter adapterFavoritos;
     private boolean dadosCarregados = false;
     private LinearLayout indicadorCarrossel;
     private int totalBanners = 0;
     private LinearLayout secaoFavoritosHome;
-    private LinearLayout secaoDestinosHome;
+    private LinearLayout secaoPacotesHome;
     private LinearLayout secaoForumHome;
     private TextView textoResumoFavoritosHome;
     private TextView verTodosDestinos;
@@ -142,7 +147,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void inicializarViews() {
         carrossel = findViewById(R.id.carrossel);
-        listaDestinos = findViewById(R.id.listaDestinos);
+        listaPacotesHome = findViewById(R.id.listaPacotesHome);
         listaForum = findViewById(R.id.listaForum);
         listaFavoritosHome = findViewById(R.id.listaFavoritosHome);
         indicadorCarrossel = findViewById(R.id.indicadorCarrossel);
@@ -156,7 +161,7 @@ public class MainActivity extends AppCompatActivity {
         textoDescricaoVazioHome = findViewById(R.id.textoDescricaoVazioHome);
         shimmerDestinosHome = findViewById(R.id.shimmerDestinosHome);
 
-        secaoDestinosHome = (LinearLayout) listaDestinos.getParent();
+        secaoPacotesHome = (LinearLayout) listaPacotesHome.getParent();
         secaoForumHome = (LinearLayout) listaForum.getParent();
     }
 
@@ -200,11 +205,11 @@ public class MainActivity extends AppCompatActivity {
         if (mostrar) {
             shimmerDestinosHome.setVisibility(View.VISIBLE);
             shimmerDestinosHome.startShimmer();
-            listaDestinos.setVisibility(View.GONE);
+            listaPacotesHome.setVisibility(View.GONE);
         } else {
             shimmerDestinosHome.stopShimmer();
             shimmerDestinosHome.setVisibility(View.GONE);
-            listaDestinos.setVisibility(View.VISIBLE);
+            listaPacotesHome.setVisibility(View.VISIBLE);
         }
     }
 
@@ -266,7 +271,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void configurarAcoes() {
         verTodosDestinos.setOnClickListener(v -> {
-                startActivity(new Intent(MainActivity.this, DestinosActivity.class));
+                startActivity(new Intent(MainActivity.this, PacotesActivity.class));
                 TransitionHelper.slideForward(this);
         });
 
@@ -295,14 +300,14 @@ public class MainActivity extends AppCompatActivity {
         adapterFavoritos = new DestinoAdapter(this, favoritosHome);
         listaFavoritosHome.setAdapter(adapterFavoritos);
 
-        listaDestinos.setLayoutManager(
+        listaPacotesHome.setLayoutManager(
                 new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         );
-        listaDestinos.setHasFixedSize(true);
-        listaDestinos.setItemViewCacheSize(6);
+        listaPacotesHome.setHasFixedSize(true);
+        listaPacotesHome.setItemViewCacheSize(6);
 
-        adapterDestinos = new DestinoAdapter(this, destinosHome);
-        listaDestinos.setAdapter(adapterDestinos);
+        adapterPacotes = new PacoteAdapter(this, pacotesHome);
+        listaPacotesHome.setAdapter(adapterPacotes);
 
         listaForum.setLayoutManager(new LinearLayoutManager(this));
         listaForum.setHasFixedSize(false);
@@ -322,7 +327,7 @@ public class MainActivity extends AppCompatActivity {
     private void carregarDadosIniciais() {
         if (dadosCarregados) return;
 
-        carregarDestinosHomeBase();
+        carregarPacotesHomeBase();
         carregarForumHomeBase();
         carregarFavoritosHomeBase();
         aplicarBuscaHome();
@@ -330,20 +335,14 @@ public class MainActivity extends AppCompatActivity {
         dadosCarregados = true;
     }
 
-    private void carregarDestinosHomeBase() {
-        DestinoStorage destinoStorage = new DestinoStorage(this);
-        List<Destino> destinos = destinoStorage.carregarDestinos();
+    private void carregarPacotesHomeBase() {
+        List<PacoteIntercambio> pacotes = new PacoteStorage(this).carregarPacotes();
 
-        if (destinos.isEmpty()) {
-            destinos = DestinoRepository.getDestinos();
-            destinoStorage.salvarDestinos(destinos);
-        }
+        todosPacotesHome.clear();
 
-        todosDestinosHome.clear();
-
-        int limite = Math.min(destinos.size(), LIMITE_DESTINOS_HOME);
+        int limite = Math.min(pacotes.size(), LIMITE_PACOTES_HOME);
         for (int i = 0; i < limite; i++) {
-            todosDestinosHome.add(destinos.get(i));
+            todosPacotesHome.add(pacotes.get(i));
         }
     }
 
@@ -395,12 +394,12 @@ public class MainActivity extends AppCompatActivity {
                 : "";
 
         favoritosHome.clear();
-        destinosHome.clear();
+        pacotesHome.clear();
         postsHome.clear();
 
         if (busca.isEmpty()) {
             favoritosHome.addAll(todosFavoritosHome);
-            destinosHome.addAll(todosDestinosHome);
+            pacotesHome.addAll(todosPacotesHome);
             postsHome.addAll(todosPostsHome);
         } else {
             for (Destino destino : todosFavoritosHome) {
@@ -409,9 +408,9 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
 
-            for (Destino destino : todosDestinosHome) {
-                if (destinoCorrespondeBusca(destino, busca)) {
-                    destinosHome.add(destino);
+            for (PacoteIntercambio pacote : todosPacotesHome) {
+                if (pacoteCorrespondeBusca(pacote, busca)) {
+                    pacotesHome.add(pacote);
                 }
             }
 
@@ -425,19 +424,37 @@ public class MainActivity extends AppCompatActivity {
         atualizarSecoesHome(busca.isEmpty());
 
         adapterFavoritos.notifyDataSetChanged();
-        adapterDestinos.notifyDataSetChanged();
+        adapterPacotes.notifyDataSetChanged();
         adapterForum.notifyDataSetChanged();
         atualizarEstadoVazioHome();
+    }
+
+    private boolean pacoteCorrespondeBusca(PacoteIntercambio pacote, String busca) {
+        if (pacote == null) return false;
+
+        String titulo = textoSeguro(pacote.getTitulo());
+        String pais = textoSeguro(pacote.getPais());
+        String cidade = textoSeguro(pacote.getCidade());
+        String idioma = textoSeguro(pacote.getIdioma());
+        String agencia = textoSeguro(pacote.getAgenciaNome());
+        String tipo = textoSeguro(pacote.getTipoPrograma());
+
+        return titulo.contains(busca)
+                || pais.contains(busca)
+                || cidade.contains(busca)
+                || idioma.contains(busca)
+                || agencia.contains(busca)
+                || tipo.contains(busca);
     }
 
     private void atualizarEstadoVazioHome() {
         boolean haBusca = textoBuscaAtual != null && !textoBuscaAtual.trim().isEmpty();
 
         boolean semFavoritosVisiveis = secaoFavoritosHome.getVisibility() != View.VISIBLE;
-        boolean semDestinosVisiveis = secaoDestinosHome.getVisibility() != View.VISIBLE;
+        boolean semPacotesVisiveis = secaoPacotesHome.getVisibility() != View.VISIBLE;
         boolean semForumVisiveis = secaoForumHome.getVisibility() != View.VISIBLE;
 
-        boolean mostrarVazio = haBusca && semFavoritosVisiveis && semDestinosVisiveis && semForumVisiveis;
+        boolean mostrarVazio = haBusca && semFavoritosVisiveis && semPacotesVisiveis && semForumVisiveis;
 
         containerVazioHome.setVisibility(mostrarVazio ? View.VISIBLE : View.GONE);
 
@@ -447,7 +464,7 @@ public class MainActivity extends AppCompatActivity {
 
         textoTituloVazioHome.setText("Nenhum resultado encontrado");
         textoDescricaoVazioHome.setText(
-                "Tente buscar por outro destino, curso ou tema do fórum"
+                "Tente buscar por outro pacote, destino, agência ou tema do fórum"
         );
     }
 
@@ -494,7 +511,7 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
-        secaoDestinosHome.setVisibility(destinosHome.isEmpty() ? View.GONE : View.VISIBLE);
+        secaoPacotesHome.setVisibility(pacotesHome.isEmpty() ? View.GONE : View.VISIBLE);
         secaoForumHome.setVisibility(postsHome.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
@@ -530,7 +547,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onRestart() {
         super.onRestart();
-        carregarDestinosHomeBase();
+        carregarPacotesHomeBase();
         carregarForumHomeBase();
         carregarFavoritosHomeBase();
         aplicarBuscaHome();

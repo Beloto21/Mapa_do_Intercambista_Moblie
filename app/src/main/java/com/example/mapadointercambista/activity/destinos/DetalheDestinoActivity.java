@@ -1,6 +1,7 @@
 package com.example.mapadointercambista.activity.destinos;
 
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -19,11 +20,16 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.mapadointercambista.R;
+import com.example.mapadointercambista.activity.pacotes.PacotesActivity;
 import com.example.mapadointercambista.adapter.destino.AvaliacaoDestinoAdapter;
+import com.example.mapadointercambista.adapter.pacote.PacoteAdapter;
 import com.example.mapadointercambista.model.destino.AvaliacaoDestino;
 import com.example.mapadointercambista.model.destino.Destino;
 import com.example.mapadointercambista.model.destino.DestinoStorage;
 import com.example.mapadointercambista.model.destino.FavoritosStorage;
+import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
+import com.example.mapadointercambista.model.pacote.PacoteRepository;
+import com.example.mapadointercambista.model.pacote.PacoteStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.util.InputSecurityUtils;
@@ -34,6 +40,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -65,6 +72,14 @@ public class DetalheDestinoActivity extends AppCompatActivity {
 
     private boolean alterandoFavorito = false;
     private boolean publicandoAvaliacao = false;
+    private View cardPacotesRelacionadosDestino;
+    private RecyclerView listaPacotesRelacionadosDestino;
+    private TextView textoResumoPacotesRelacionadosDestino;
+    private TextView textoVazioPacotesRelacionadosDestino;
+    private TextView textoVerTodosPacotesRelacionados;
+
+    private PacoteAdapter pacotesRelacionadosAdapter;
+    private final List<PacoteIntercambio> pacotesRelacionados = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -105,6 +120,12 @@ public class DetalheDestinoActivity extends AppCompatActivity {
         botaoFavoritoDestino = findViewById(R.id.botaoFavoritoDestino);
         botaoAvaliarDestino = findViewById(R.id.botaoAvaliarDestino);
 
+        cardPacotesRelacionadosDestino = findViewById(R.id.cardPacotesRelacionadosDestino);
+        listaPacotesRelacionadosDestino = findViewById(R.id.listaPacotesRelacionadosDestino);
+        textoResumoPacotesRelacionadosDestino = findViewById(R.id.textoResumoPacotesRelacionadosDestino);
+        textoVazioPacotesRelacionadosDestino = findViewById(R.id.textoVazioPacotesRelacionadosDestino);
+        textoVerTodosPacotesRelacionados = findViewById(R.id.textoVerTodosPacotesRelacionados);
+
         listaAvaliacoes.setLayoutManager(new LinearLayoutManager(this));
         listaAvaliacoes.setHasFixedSize(false);
         listaAvaliacoes.setItemViewCacheSize(8);
@@ -117,6 +138,16 @@ public class DetalheDestinoActivity extends AppCompatActivity {
                 avaliacoesExibidas
         );
         listaAvaliacoes.setAdapter(avaliacaoAdapter);
+
+        listaPacotesRelacionadosDestino.setLayoutManager(
+                new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        );
+        listaPacotesRelacionadosDestino.setHasFixedSize(true);
+        listaPacotesRelacionadosDestino.setItemViewCacheSize(6);
+        listaPacotesRelacionadosDestino.setItemAnimator(null);
+
+        pacotesRelacionadosAdapter = new PacoteAdapter(this, pacotesRelacionados);
+        listaPacotesRelacionadosDestino.setAdapter(pacotesRelacionadosAdapter);
 
         botaoVoltar.setOnClickListener(v -> {
             finish();
@@ -160,6 +191,7 @@ public class DetalheDestinoActivity extends AppCompatActivity {
         preencherCabecalho();
         carregarAvaliacoes();
         ultimoHashDestino = calcularHashDestinoAtual();
+        carregarPacotesRelacionados();
 
         textoVerMaisDescricao.setOnClickListener(v -> {
             descricaoExpandida = !descricaoExpandida;
@@ -184,6 +216,20 @@ public class DetalheDestinoActivity extends AppCompatActivity {
 
         findViewById(R.id.containerAgencia3).setOnClickListener(v ->
                 Toast.makeText(this, "Gateway Exchange", Toast.LENGTH_SHORT).show());
+
+        textoVerTodosPacotesRelacionados.setOnClickListener(v -> {
+            if (destinoAtual == null) {
+                startActivity(new Intent(this, PacotesActivity.class));
+                TransitionHelper.slideForward(this);
+                return;
+            }
+
+            Intent intent = new Intent(this, PacotesActivity.class);
+            intent.putExtra(PacotesActivity.EXTRA_DESTINO_ID, destinoAtual.getId());
+            intent.putExtra(PacotesActivity.EXTRA_DESTINO_NOME, destinoAtual.getNome());
+            startActivity(intent);
+            TransitionHelper.slideForward(this);
+        });
     }
 
     @Override
@@ -204,6 +250,7 @@ public class DetalheDestinoActivity extends AppCompatActivity {
             carregarAvaliacoes();
             ultimoHashDestino = hashAtual;
         }
+        carregarPacotesRelacionados();
     }
 
     @Override
@@ -286,6 +333,54 @@ public class DetalheDestinoActivity extends AppCompatActivity {
         } else {
             atualizarBotaoFavorito(false);
         }
+    }
+
+    private void carregarPacotesRelacionados() {
+        pacotesRelacionados.clear();
+
+        if (destinoAtual == null || destinoAtual.getId() == null) {
+            atualizarEstadoPacotesRelacionados();
+            return;
+        }
+
+        List<PacoteIntercambio> todosPacotes = new PacoteStorage(this).carregarPacotes();
+
+        for (PacoteIntercambio pacote : todosPacotes) {
+            if (pacote == null || pacote.getDestinoId() == null) {
+                continue;
+            }
+
+            if (pacote.getDestinoId().equalsIgnoreCase(destinoAtual.getId())) {
+                pacotesRelacionados.add(pacote);
+            }
+        }
+
+        Collections.sort(pacotesRelacionados, (a, b) -> Float.compare(b.getNota(), a.getNota()));
+
+        pacotesRelacionadosAdapter.notifyDataSetChanged();
+        atualizarEstadoPacotesRelacionados();
+    }
+
+    private void atualizarEstadoPacotesRelacionados() {
+        int quantidade = pacotesRelacionados.size();
+
+        if (quantidade == 0) {
+            listaPacotesRelacionadosDestino.setVisibility(View.GONE);
+            textoVazioPacotesRelacionadosDestino.setVisibility(View.VISIBLE);
+            textoVerTodosPacotesRelacionados.setVisibility(View.VISIBLE);
+            textoResumoPacotesRelacionadosDestino.setText("Nenhum pacote vinculado diretamente a este destino");
+            return;
+        }
+
+        listaPacotesRelacionadosDestino.setVisibility(View.VISIBLE);
+        textoVazioPacotesRelacionadosDestino.setVisibility(View.GONE);
+        textoVerTodosPacotesRelacionados.setVisibility(View.VISIBLE);
+
+        textoResumoPacotesRelacionadosDestino.setText(
+                quantidade == 1
+                        ? "1 pacote encontrado para este destino"
+                        : quantidade + " pacotes encontrados para este destino"
+        );
     }
 
     private void carregarAvaliacoes() {

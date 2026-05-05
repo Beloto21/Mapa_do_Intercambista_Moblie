@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item
+        android:id="@+id/menuEditarPacote"
+        android:title="Editar pacote" />
+
+    <item
+        android:id="@+id/menuAlterarStatusPacote"
+        android:title="Desativar pacote" />
+
+    <item
+        android:id="@+id/menuExcluirPacote"
+        android:title="Excluir pacote" />
+
+</menu>

@@ -14,6 +14,7 @@ import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.mapadointercambista.R;
+import com.example.mapadointercambista.activity.agencia.HomeAgenciaActivity;
 import com.example.mapadointercambista.dto.request.LoginRequestDto;
 import com.example.mapadointercambista.dto.response.LoginResponseDto;
 import com.example.mapadointercambista.model.user.SessionManager;
@@ -163,8 +164,8 @@ public class LoginAgenciaActivity extends AppCompatActivity {
     }
 
     private void abrirContaAgencia() {
-        Intent intent = new Intent(this, com.example.mapadointercambista.activity.perfil.ContaActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent intent = new Intent(this, HomeAgenciaActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(intent);
         finish();
     }

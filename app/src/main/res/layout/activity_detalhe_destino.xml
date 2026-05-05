@@ -440,6 +440,79 @@
 
             </androidx.cardview.widget.CardView>
 
+            <!-- Pacotes relacionados -->
+            <androidx.cardview.widget.CardView
+                android:id="@+id/cardPacotesRelacionadosDestino"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                app:cardCornerRadius="18dp"
+                app:cardElevation="3dp"
+                app:cardBackgroundColor="@color/card_background">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Pacotes relacionados"
+                                style="@style/TextSectionTitle" />
+
+                            <TextView
+                                android:id="@+id/textoResumoPacotesRelacionadosDestino"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Veja pacotes disponíveis para este destino"
+                                style="@style/TextBodySecondary" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/textoVerTodosPacotesRelacionados"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Ver todos >"
+                            style="@style/TextActionLink" />
+                    </LinearLayout>
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/listaPacotesRelacionadosDestino"
+                        android:layout_width="match_parent"
+                        android:layout_height="260dp"
+                        android:layout_marginTop="14dp"
+                        android:clipToPadding="false"
+                        android:paddingEnd="8dp" />
+
+                    <TextView
+                        android:id="@+id/textoVazioPacotesRelacionadosDestino"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="Ainda não há pacotes cadastrados para este destino."
+                        android:textColor="@color/text_secondary"
+                        android:textSize="14sp"
+                        android:visibility="gone" />
+
+                </LinearLayout>
+
+            </androidx.cardview.widget.CardView>
+
             <!-- Avaliações -->
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"

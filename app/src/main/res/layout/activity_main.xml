@@ -194,14 +194,14 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Destinos populares"
+                            android:text="Pacotes populares"
                             style="@style/TextSectionTitle" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Confira lugares bem avaliados pela comunidade"
+                            android:text="Veja experiências e oportunidades oferecidas por agências"
                             style="@style/TextBodySecondary" />
                     </LinearLayout>
 
@@ -238,7 +238,7 @@
                 </com.facebook.shimmer.ShimmerFrameLayout>
 
                 <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/listaDestinos"
+                    android:id="@+id/listaPacotesHome"
                     android:layout_width="match_parent"
                     android:layout_height="220dp"
                     android:layout_marginTop="14dp"

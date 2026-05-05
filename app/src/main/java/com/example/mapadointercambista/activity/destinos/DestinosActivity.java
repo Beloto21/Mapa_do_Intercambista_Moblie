@@ -29,6 +29,7 @@ import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.ui.decoration.GridSpacingItemDecoration;
 import com.example.mapadointercambista.util.AnimationUtils;
 import com.example.mapadointercambista.util.InputSecurityUtils;
+import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
@@ -58,6 +59,7 @@ public class DestinosActivity extends AppCompatActivity {
     private TextView textoTituloVazioDestinos;
     private TextView textoDescricaoVazioDestinos;
     private ImageView iconeFiltroDestinos;
+    private ImageView botaoVoltarDestinos;
     private EditText barraPesquisa;
     private com.facebook.shimmer.ShimmerFrameLayout shimmerDestinosTela;
 
@@ -92,6 +94,14 @@ public class DestinosActivity extends AppCompatActivity {
 
         iconeFiltroDestinos = findViewById(R.id.iconeFiltroDestinos);
         barraPesquisa = findViewById(R.id.barraPesquisa);
+
+        botaoVoltarDestinos = findViewById(R.id.botaoVoltarDestinos);
+
+        botaoVoltarDestinos.setOnClickListener(v -> {
+            AnimationUtils.playBounce(v);
+            finish();
+            TransitionHelper.slideBack(this);
+        });
 
         iconeFiltroDestinos.setOnClickListener(v -> {
             AnimationUtils.playBounce(v);
@@ -139,6 +149,7 @@ public class DestinosActivity extends AppCompatActivity {
     }
 
     private void aplicarMicrointeracoesDestinos() {
+        AnimationUtils.applyPressAnimation(botaoVoltarDestinos);
         AnimationUtils.applyPressAnimation(iconeFiltroDestinos);
         AnimationUtils.applyPressAnimation(barraPesquisa);
     }

@@ -9,10 +9,13 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.example.mapadointercambista.R;
+import com.example.mapadointercambista.activity.agencia.HomeAgenciaActivity;
 import com.example.mapadointercambista.activity.destinos.DestinosActivity;
 import com.example.mapadointercambista.activity.forum.ForumActivity;
 import com.example.mapadointercambista.activity.main.MainActivity;
+import com.example.mapadointercambista.activity.pacotes.PacotesActivity;
 import com.example.mapadointercambista.activity.perfil.ContaActivity;
+import com.example.mapadointercambista.model.user.SessionManager;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 public class NavigationHelper {
@@ -24,6 +27,8 @@ public class NavigationHelper {
         if (bottomNav == null) {
             return;
         }
+
+        SessionManager sessionManager = new SessionManager(activity);
 
         aplicarInsetsNoBottomNavigation(bottomNav);
 
@@ -39,11 +44,15 @@ public class NavigationHelper {
             Intent intent = null;
 
             if (itemId == R.id.nav_home) {
-                intent = new Intent(activity, MainActivity.class);
+                if (sessionManager.estaLogado() && sessionManager.isContaAgencia()) {
+                    intent = new Intent(activity, HomeAgenciaActivity.class);
+                } else {
+                    intent = new Intent(activity, MainActivity.class);
+                }
             } else if (itemId == R.id.nav_forum) {
                 intent = new Intent(activity, ForumActivity.class);
             } else if (itemId == R.id.nav_mundo) {
-                intent = new Intent(activity, DestinosActivity.class);
+                intent = new Intent(activity, PacotesActivity.class);
             } else if (itemId == R.id.nav_perfil) {
                 intent = new Intent(activity, ContaActivity.class);
             }

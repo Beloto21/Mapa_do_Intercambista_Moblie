@@ -15,6 +15,24 @@
         android:theme="@style/Theme.MapaDoIntercambista"
         android:usesCleartextTraffic="true">
         <activity
+            android:name=".activity.agencia.CriarPacoteAgenciaActivity"
+            android:exported="false" />
+        <activity
+            android:name=".activity.agencia.DashboardAgenciaActivity"
+            android:exported="false" />
+        <activity
+            android:name=".activity.agencia.GerenciarPacotesAgenciaActivity"
+            android:exported="false" />
+        <activity
+            android:name=".activity.pacotes.DetalhePacoteActivity"
+            android:exported="false" />
+        <activity
+            android:name=".activity.pacotes.PacotesActivity"
+            android:exported="false" />
+        <activity
+            android:name=".activity.agencia.HomeAgenciaActivity"
+            android:exported="false" />
+        <activity
             android:name=".activity.chatbot.ChatbotActivity"
             android:exported="false" />
         <activity

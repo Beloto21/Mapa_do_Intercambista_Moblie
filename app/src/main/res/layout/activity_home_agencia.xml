@@ -10,11 +10,12 @@
     <include layout="@layout/menu_superior" />
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/scrollHomeAgencia"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:fillViewport="true"
         android:clipToPadding="false"
-        android:paddingBottom="100dp"
+        android:paddingBottom="136dp"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <LinearLayout
@@ -62,7 +63,7 @@
 
                 <androidx.cardview.widget.CardView
                     android:layout_width="0dp"
-                    android:layout_height="92dp"
+                    android:layout_height="104dp"
                     android:layout_weight="1"
                     android:layout_marginEnd="6dp"
                     app:cardBackgroundColor="@color/card_background"
@@ -79,7 +80,7 @@
                         <ImageView
                             android:layout_width="24dp"
                             android:layout_height="24dp"
-                            android:src="@drawable/ic_attach_file_soft"
+                            android:src="@drawable/ic_bag"
                             app:tint="@color/brand_blue" />
 
                         <TextView
@@ -103,7 +104,7 @@
 
                 <androidx.cardview.widget.CardView
                     android:layout_width="0dp"
-                    android:layout_height="92dp"
+                    android:layout_height="104dp"
                     android:layout_weight="1"
                     android:layout_marginStart="3dp"
                     android:layout_marginEnd="3dp"
@@ -145,7 +146,7 @@
 
                 <androidx.cardview.widget.CardView
                     android:layout_width="0dp"
-                    android:layout_height="92dp"
+                    android:layout_height="104dp"
                     android:layout_weight="1"
                     android:layout_marginStart="6dp"
                     app:cardBackgroundColor="@color/card_background"
@@ -203,7 +204,7 @@
                 <androidx.cardview.widget.CardView
                     android:id="@+id/cardCriarNovoPacote"
                     android:layout_width="0dp"
-                    android:layout_height="82dp"
+                    android:layout_height="98dp"
                     android:layout_weight="1"
                     android:layout_marginEnd="6dp"
                     app:cardBackgroundColor="@color/card_background"
@@ -230,7 +231,8 @@
                             android:gravity="center"
                             android:text="Criar novo pacote"
                             android:textColor="@color/text_primary"
-                            android:textSize="10sp"
+                            android:textSize="11sp"
+                            android:maxLines="2"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </androidx.cardview.widget.CardView>
@@ -238,7 +240,7 @@
                 <androidx.cardview.widget.CardView
                     android:id="@+id/cardGerenciarPacotes"
                     android:layout_width="0dp"
-                    android:layout_height="82dp"
+                    android:layout_height="98dp"
                     android:layout_weight="1"
                     android:layout_marginStart="3dp"
                     android:layout_marginEnd="3dp"
@@ -256,7 +258,7 @@
                         <ImageView
                             android:layout_width="26dp"
                             android:layout_height="26dp"
-                            android:src="@drawable/ic_attach_file_soft"
+                            android:src="@drawable/ic_box_edit"
                             app:tint="@color/brand_blue" />
 
                         <TextView
@@ -266,7 +268,8 @@
                             android:gravity="center"
                             android:text="Gerenciar Pacotes"
                             android:textColor="@color/text_primary"
-                            android:textSize="10sp"
+                            android:textSize="11sp"
+                            android:maxLines="2"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </androidx.cardview.widget.CardView>
@@ -274,7 +277,7 @@
                 <androidx.cardview.widget.CardView
                     android:id="@+id/cardVerDesempenho"
                     android:layout_width="0dp"
-                    android:layout_height="82dp"
+                    android:layout_height="98dp"
                     android:layout_weight="1"
                     android:layout_marginStart="6dp"
                     app:cardBackgroundColor="@color/card_background"
@@ -291,7 +294,7 @@
                         <ImageView
                             android:layout_width="26dp"
                             android:layout_height="26dp"
-                            android:src="@drawable/ic_filter"
+                            android:src="@drawable/ic_bar_chart"
                             app:tint="@color/brand_blue" />
 
                         <TextView
@@ -301,59 +304,40 @@
                             android:gravity="center"
                             android:text="Ver Desempenho"
                             android:textColor="@color/text_primary"
-                            android:textSize="10sp"
+                            android:textSize="11sp"
+                            android:maxLines="2"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </androidx.cardview.widget.CardView>
             </LinearLayout>
 
-            <!-- Seus pacotes -->
+            <!-- Seus pacotes reais -->
             <TextView
+                android:id="@+id/textoTituloSecaoPacotesAgencia"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="22dp"
+                android:layout_marginTop="24dp"
                 android:text="Seus pacotes"
                 style="@style/TextSectionTitle" />
 
-            <include
-                android:id="@+id/cardPacoteAgencia1"
-                layout="@layout/item_pacote_agencia_mock" />
-
-            <include
-                android:id="@+id/cardPacoteAgencia2"
-                layout="@layout/item_pacote_agencia_mock" />
-
-            <!-- Destaques -->
             <TextView
+                android:id="@+id/textoVazioPacotesAgencia"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="22dp"
-                android:text="Destaques"
-                style="@style/TextSectionTitle" />
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_input"
+                android:lineSpacingExtra="3dp"
+                android:padding="16dp"
+                android:text="Você ainda não criou nenhum pacote. Toque em “Criar novo pacote” para cadastrar a primeira oportunidade da sua agência."
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:visibility="gone" />
 
             <LinearLayout
+                android:id="@+id/containerPacotesAgencia"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="horizontal"
-                android:weightSum="2">
-
-                <include
-                    layout="@layout/item_destaque_pacote_agencia_mock"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1" />
-
-                <Space
-                    android:layout_width="10dp"
-                    android:layout_height="1dp" />
-
-                <include
-                    layout="@layout/item_destaque_pacote_agencia_mock"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1" />
-            </LinearLayout>
+                android:orientation="vertical" />
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

@@ -25,6 +25,7 @@ import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.network.ApiService;
 import com.example.mapadointercambista.util.EmailUtils;
 import com.example.mapadointercambista.util.FiltroSenha;
+import com.example.mapadointercambista.util.KeyboardUtils;
 import com.example.mapadointercambista.util.SenhaUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.button.MaterialButton;
@@ -99,7 +100,14 @@ public class LoginActivity extends AppCompatActivity {
         });
 
         scrollLogin = findViewById(R.id.scrollLogin);
-        configurarScrollCampoSenha(inputSenha, scrollLogin);
+
+        KeyboardUtils.aplicarAjusteTeclado(
+                this,
+                findViewById(R.id.scrollLogin),
+                scrollLogin
+        );
+
+        // configurarScrollCampoSenha(inputSenha, scrollLogin);
 
         botaoEntrar.setOnClickListener(v -> {
             String email = inputEmail.getText().toString().trim();

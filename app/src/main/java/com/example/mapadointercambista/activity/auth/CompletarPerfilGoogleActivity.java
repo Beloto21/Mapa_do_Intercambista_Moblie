@@ -13,6 +13,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.activity.perfil.ContaActivity;
 import com.example.mapadointercambista.model.user.SessionManager;
+import com.example.mapadointercambista.util.KeyboardUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.button.MaterialButton;
 
@@ -37,6 +38,12 @@ public class CompletarPerfilGoogleActivity extends AppCompatActivity {
         inputUsername = findViewById(R.id.inputUsernameCompletarGoogle);
         inputIdade = findViewById(R.id.inputIdadeCompletarGoogle);
         botaoSalvar = findViewById(R.id.botaoSalvarCompletarGoogle);
+
+        KeyboardUtils.aplicarAjusteTeclado(
+                this,
+                findViewById(R.id.scrollCompletarPerfilGoogle),
+                findViewById(R.id.scrollCompletarPerfilGoogle)
+        );
 
         inputUsername.setFilters(new InputFilter[]{new InputFilter.LengthFilter(30)});
         inputIdade.setFilters(new InputFilter[]{new InputFilter.LengthFilter(3)});

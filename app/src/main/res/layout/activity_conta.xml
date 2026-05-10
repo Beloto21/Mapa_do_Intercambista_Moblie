@@ -7,22 +7,27 @@
     android:layout_height="match_parent"
     android:background="@color/background_secondary">
 
-    <include layout="@layout/menu_superior"/>
+    <include
+        layout="@layout/menu_superior"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
 
     <ScrollView
+        android:id="@+id/scrollConta"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
         android:fillViewport="true"
-        android:paddingBottom="110dp"
+        android:paddingBottom="132dp"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp"
+            android:paddingStart="16dp"
             android:paddingTop="18dp"
+            android:paddingEnd="16dp"
             android:paddingBottom="24dp">
 
             <TextView
@@ -69,11 +74,11 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:alpha="0.92"
                             android:text="Seu perfil no Mapa do Intercambista"
                             android:textColor="@color/text_on_primary"
                             android:textSize="13sp"
-                            android:textStyle="bold"
-                            android:alpha="0.92" />
+                            android:textStyle="bold" />
 
                         <ImageView
                             android:layout_width="82dp"
@@ -108,13 +113,13 @@
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
                             android:layout_marginStart="14dp"
+                            android:layout_weight="1"
                             android:orientation="vertical">
 
                             <TextView
                                 android:id="@+id/textoNomeUsuarioConta"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:ellipsize="end"
                                 android:maxLines="2"
@@ -125,18 +130,18 @@
 
                             <TextView
                                 android:id="@+id/textoEmailUsuarioConta"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="6dp"
+                                android:alpha="0.92"
                                 android:ellipsize="end"
                                 android:maxLines="2"
                                 android:text="email@teste.com"
                                 android:textColor="@color/text_on_primary"
-                                android:textSize="14sp"
-                                android:alpha="0.92" />
+                                android:textSize="14sp" />
 
                             <LinearLayout
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="10dp"
                                 android:gravity="center_vertical"
@@ -146,31 +151,36 @@
                                     android:id="@+id/textoUsernameConta"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
+                                    android:alpha="0.95"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
                                     android:text="@usuario"
                                     android:textColor="@color/text_on_primary"
                                     android:textSize="13sp"
-                                    android:textStyle="bold"
-                                    android:alpha="0.95" />
+                                    android:textStyle="bold" />
 
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
+                                    android:alpha="0.75"
                                     android:text="•"
                                     android:textColor="@color/text_on_primary"
-                                    android:textSize="13sp"
-                                    android:alpha="0.75" />
+                                    android:textSize="13sp" />
 
                                 <TextView
                                     android:id="@+id/textoIdadeConta"
-                                    android:layout_width="wrap_content"
+                                    android:layout_width="0dp"
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
+                                    android:layout_weight="1"
+                                    android:alpha="0.95"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
                                     android:text="18 anos"
                                     android:textColor="@color/text_on_primary"
                                     android:textSize="13sp"
-                                    android:textStyle="bold"
-                                    android:alpha="0.95" />
+                                    android:textStyle="bold" />
                             </LinearLayout>
 
                             <TextView
@@ -178,13 +188,13 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="10dp"
+                                android:alpha="0.88"
+                                android:clickable="true"
+                                android:focusable="true"
                                 android:text="Alterar foto de perfil"
                                 android:textColor="@color/text_on_primary"
                                 android:textSize="13sp"
-                                android:textStyle="bold"
-                                android:alpha="0.88"
-                                android:clickable="true"
-                                android:focusable="true" />
+                                android:textStyle="bold" />
                         </LinearLayout>
                     </LinearLayout>
                 </LinearLayout>
@@ -244,8 +254,8 @@
                     <androidx.cardview.widget.CardView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
                         app:cardBackgroundColor="@color/card_background"
                         app:cardCornerRadius="18dp"
                         app:cardElevation="2dp">
@@ -253,6 +263,8 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:minHeight="82dp"
                             android:orientation="vertical"
                             android:padding="14dp">
 
@@ -266,21 +278,24 @@
                                 android:textStyle="bold" />
 
                             <TextView
-                                android:layout_width="wrap_content"
+                                android:id="@+id/textoLabelResumo1Conta"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
                                 android:text="Favoritos"
                                 android:textColor="@color/text_secondary"
-                                android:textSize="13sp" />
+                                android:textSize="12sp" />
                         </LinearLayout>
                     </androidx.cardview.widget.CardView>
 
                     <androidx.cardview.widget.CardView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:layout_marginStart="3dp"
                         android:layout_marginEnd="3dp"
+                        android:layout_weight="1"
                         app:cardBackgroundColor="@color/card_background"
                         app:cardCornerRadius="18dp"
                         app:cardElevation="2dp">
@@ -288,6 +303,8 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:minHeight="82dp"
                             android:orientation="vertical"
                             android:padding="14dp">
 
@@ -301,20 +318,23 @@
                                 android:textStyle="bold" />
 
                             <TextView
-                                android:layout_width="wrap_content"
+                                android:id="@+id/textoLabelResumo2Conta"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
                                 android:text="Posts"
                                 android:textColor="@color/text_secondary"
-                                android:textSize="13sp" />
+                                android:textSize="12sp" />
                         </LinearLayout>
                     </androidx.cardview.widget.CardView>
 
                     <androidx.cardview.widget.CardView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:layout_marginStart="6dp"
+                        android:layout_weight="1"
                         app:cardBackgroundColor="@color/card_background"
                         app:cardCornerRadius="18dp"
                         app:cardElevation="2dp">
@@ -322,6 +342,8 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:minHeight="82dp"
                             android:orientation="vertical"
                             android:padding="14dp">
 
@@ -335,17 +357,21 @@
                                 android:textStyle="bold" />
 
                             <TextView
-                                android:layout_width="wrap_content"
+                                android:id="@+id/textoLabelResumo3Conta"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
                                 android:text="Avaliações"
                                 android:textColor="@color/text_secondary"
-                                android:textSize="13sp" />
+                                android:textSize="12sp" />
                         </LinearLayout>
                     </androidx.cardview.widget.CardView>
                 </LinearLayout>
 
                 <androidx.cardview.widget.CardView
+                    android:id="@+id/cardAtalhoPrincipalConta"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     app:cardBackgroundColor="@color/card_background"
@@ -355,27 +381,44 @@
                     <LinearLayout
                         android:id="@+id/atalhoConversas"
                         android:layout_width="match_parent"
-                        android:layout_height="60dp"
+                        android:layout_height="64dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingStart="18dp"
                         android:paddingEnd="18dp">
 
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:id="@+id/iconeAtalhoPrincipalConta"
+                            android:layout_width="21dp"
+                            android:layout_height="21dp"
                             android:src="@drawable/ic_chat"
                             app:tint="@color/brand_blue" />
 
-                        <TextView
+                        <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp"
+                            android:layout_marginStart="12dp"
                             android:layout_weight="1"
-                            android:text="Suas conversas"
-                            android:textColor="@color/brand_blue"
-                            android:textSize="16sp"
-                            android:textStyle="bold" />
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/textoAtalhoPrincipalConta"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Suas conversas"
+                                android:textColor="@color/brand_blue"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/textoDescricaoAtalhoPrincipalConta"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Mensagens e interações em breve"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -388,6 +431,7 @@
                 </androidx.cardview.widget.CardView>
 
                 <androidx.cardview.widget.CardView
+                    android:id="@+id/cardAtalhoEditarConta"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
@@ -398,27 +442,44 @@
                     <LinearLayout
                         android:id="@+id/atalhoEditarPerfil"
                         android:layout_width="match_parent"
-                        android:layout_height="60dp"
+                        android:layout_height="64dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingStart="18dp"
                         android:paddingEnd="18dp">
 
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:id="@+id/iconeAtalhoEditarConta"
+                            android:layout_width="21dp"
+                            android:layout_height="21dp"
                             android:src="@drawable/ic_user"
                             app:tint="@color/text_secondary" />
 
-                        <TextView
+                        <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp"
+                            android:layout_marginStart="12dp"
                             android:layout_weight="1"
-                            android:text="Editar perfil"
-                            android:textColor="@color/text_primary"
-                            android:textSize="16sp"
-                            android:textStyle="bold" />
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/textoAtalhoEditarConta"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Editar perfil"
+                                android:textColor="@color/text_primary"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/textoDescricaoAtalhoEditarConta"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Atualize seus dados principais"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -454,7 +515,7 @@
                         style="@style/TextSectionTitle" />
 
                     <TextView
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:lineSpacingExtra="2dp"
@@ -469,6 +530,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
+                android:visibility="gone"
                 app:cardBackgroundColor="@color/card_background"
                 app:cardCornerRadius="20dp"
                 app:cardElevation="2dp">
@@ -505,6 +567,7 @@
                             android:paddingBottom="4dp">
 
                             <TextView
+                                android:id="@+id/textoAtalhoFavoritosConta"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="Ver todos"
@@ -525,7 +588,7 @@
 
                     <TextView
                         android:id="@+id/textoResumoFavoritosConta"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="Seus destinos favoritos aparecerão aqui"
@@ -533,7 +596,7 @@
 
                     <TextView
                         android:id="@+id/textoVazioFavoritosConta"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
                         android:text="Você ainda não salvou nenhum destino. Explore opções e monte sua jornada."
@@ -578,27 +641,43 @@
                     <LinearLayout
                         android:id="@+id/itemAbrirConfiguracoes"
                         android:layout_width="match_parent"
-                        android:layout_height="60dp"
+                        android:layout_height="64dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingStart="18dp"
                         android:paddingEnd="18dp">
 
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:layout_width="21dp"
+                            android:layout_height="21dp"
                             android:src="@drawable/ic_more_vert"
                             app:tint="@color/text_secondary" />
 
-                        <TextView
+                        <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp"
+                            android:layout_marginStart="12dp"
                             android:layout_weight="1"
-                            android:text="Abrir configurações"
-                            android:textColor="@color/text_primary"
-                            android:textSize="16sp"
-                            android:textStyle="bold" />
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/textoAbrirConfiguracoesConta"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Abrir configurações"
+                                android:textColor="@color/text_primary"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/textoDescricaoConfiguracoesConta"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Preferências, segurança e suporte"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -616,7 +695,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="54dp"
                 android:layout_marginTop="18dp"
-                android:layout_marginBottom="40dp"
+                android:layout_marginBottom="120dp"
                 android:text="Sair da conta"
                 android:textAllCaps="false"
                 android:textColor="@color/text_on_primary"
@@ -638,5 +717,8 @@
 
     <include
         layout="@layout/menu_inferior"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:layout_gravity="bottom" />
+
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

@@ -36,6 +36,7 @@ import com.example.mapadointercambista.util.TimeUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
+import com.example.mapadointercambista.util.PacoteImageUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -217,8 +218,7 @@ public class DetalhePacoteActivity extends AppCompatActivity {
     }
 
     private void preencherDadosPacote() {
-        int drawableId = ImageUtils.getDrawableId(this, pacoteAtual.getImagemNome());
-        imagemPacoteDetalhe.setImageResource(drawableId != 0 ? drawableId : R.drawable.ic_world);
+        PacoteImageUtils.carregarImagemPacote(this, imagemPacoteDetalhe, pacoteAtual);
 
         textoTituloPacoteDetalhe.setText(textoSeguro(pacoteAtual.getTitulo(), "Pacote de intercâmbio"));
         textoLocalPacoteDetalhe.setText(montarLocalPacote());
@@ -233,6 +233,10 @@ public class DetalhePacoteActivity extends AppCompatActivity {
                 pacoteAtual.getDescricao(),
                 "Descrição do pacote indisponível no momento."
         ));
+
+        if (botaoVerDestinoRelacionado != null) {
+            botaoVerDestinoRelacionado.setVisibility(View.GONE);
+        }
 
         ratingPacoteDetalhe.setRating(pacoteAtual.getNota());
 
@@ -293,11 +297,6 @@ public class DetalhePacoteActivity extends AppCompatActivity {
             }
 
             Toast.makeText(this, "Interesse registrado! Em breve a agência poderá responder você.", Toast.LENGTH_LONG).show();
-        });
-
-        botaoVerDestinoRelacionado.setOnClickListener(v -> {
-            AnimationUtils.playBounce(v);
-            abrirDestinoRelacionado();
         });
 
         botaoAvaliarPacote.setOnClickListener(v -> abrirDialogNovaAvaliacaoPacote());
@@ -422,45 +421,6 @@ public class DetalhePacoteActivity extends AppCompatActivity {
                 })
                 .show();
     }
-
-    private void abrirDestinoRelacionado() {
-        String destinoId = pacoteAtual.getDestinoId();
-
-        if (destinoId == null || destinoId.trim().isEmpty()) {
-            Toast.makeText(this, "Destino relacionado não encontrado.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        DestinoStorage destinoStorage = new DestinoStorage(this);
-        List<Destino> destinos = destinoStorage.carregarDestinos();
-
-        if (destinos == null || destinos.isEmpty()) {
-            destinos = DestinoRepository.getDestinos();
-            destinoStorage.salvarDestinos(destinos);
-        }
-
-        Destino destinoRelacionado = null;
-
-        for (Destino destino : destinos) {
-            if (destino != null
-                    && destino.getId() != null
-                    && destino.getId().equalsIgnoreCase(destinoId)) {
-                destinoRelacionado = destino;
-                break;
-            }
-        }
-
-        if (destinoRelacionado == null) {
-            Toast.makeText(this, "Destino relacionado não encontrado.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        Intent intent = new Intent(this, DetalheDestinoActivity.class);
-        intent.putExtra("destino", destinoRelacionado);
-        startActivity(intent);
-        TransitionHelper.slideForward(this);
-    }
-
     private void aplicarMicrointeracoes() {
         AnimationUtils.applyPressAnimation(botaoVoltarDetalhePacote);
         AnimationUtils.applyPressAnimation(botaoTenhoInteressePacote);
@@ -542,12 +502,7 @@ public class DetalhePacoteActivity extends AppCompatActivity {
 
     private void aplicarModoImersivo() {
         getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                        | View.SYSTEM_UI_FLAG_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         );
     }
 }

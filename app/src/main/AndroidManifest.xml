@@ -16,7 +16,8 @@
         android:usesCleartextTraffic="true">
         <activity
             android:name=".activity.agencia.CriarPacoteAgenciaActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
             android:name=".activity.agencia.DashboardAgenciaActivity"
             android:exported="false" />
@@ -34,19 +35,24 @@
             android:exported="false" />
         <activity
             android:name=".activity.chatbot.ChatbotActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
             android:name=".activity.auth.CadastroAgenciaActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
         <activity
             android:name=".activity.auth.LoginAgenciaActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
             android:name=".activity.auth.EscolhaAcessoActivity"
             android:exported="false" />
         <activity
             android:name=".activity.auth.CompletarPerfilGoogleActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
             android:name=".activity.perfil.SuporteActivity"
             android:exported="false" />

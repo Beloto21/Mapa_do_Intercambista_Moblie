@@ -33,9 +33,15 @@ public class SplashActivity extends AppCompatActivity {
         }
 
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            SessionManager sessionAtual = new SessionManager(SplashActivity.this);
+
+            if (sessionAtual.sessaoApiExpirada()) {
+                sessionAtual.logout();
+            }
+
             Intent intent;
 
-            if (sessionManager.estaLogado() && sessionManager.isContaAgencia()) {
+            if (sessionAtual.estaLogado() && sessionAtual.isContaAgencia()) {
                 intent = new Intent(SplashActivity.this, HomeAgenciaActivity.class);
             } else {
                 intent = new Intent(SplashActivity.this, MainActivity.class);

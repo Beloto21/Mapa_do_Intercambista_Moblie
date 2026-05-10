@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputFilter;
+import android.text.InputType;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -14,14 +15,20 @@ import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.credentials.ClearCredentialStateRequest;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.exceptions.ClearCredentialException;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
 import com.example.mapadointercambista.R;
-import com.example.mapadointercambista.activity.auth.CadastroActivity;
-import com.example.mapadointercambista.activity.auth.LoginActivity;
+import com.example.mapadointercambista.activity.agencia.HomeAgenciaActivity;
+import com.example.mapadointercambista.activity.agencia.GerenciarPacotesAgenciaActivity;
 import com.example.mapadointercambista.adapter.destino.DestinoAdapter;
 import com.example.mapadointercambista.dto.request.IntercambistaUpdtRequestDto;
 import com.example.mapadointercambista.dto.response.IntercambistaResponseDto;
@@ -31,12 +38,16 @@ import com.example.mapadointercambista.model.destino.DestinoStorage;
 import com.example.mapadointercambista.model.destino.FavoritosStorage;
 import com.example.mapadointercambista.model.forum.ForumStorage;
 import com.example.mapadointercambista.model.forum.PostForum;
+import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
+import com.example.mapadointercambista.model.pacote.PacoteStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.network.ApiService;
 import com.example.mapadointercambista.util.AnimationUtils;
 import com.example.mapadointercambista.util.AvatarUtils;
+import com.example.mapadointercambista.util.InputSecurityUtils;
+import com.example.mapadointercambista.util.PacoteSecurityUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
@@ -56,7 +67,16 @@ public class ContaActivity extends AppCompatActivity {
     private FavoritosStorage favoritosStorage;
     private DestinoStorage destinoStorage;
     private ForumStorage forumStorage;
-
+    private PacoteStorage pacoteStorage;
+    private TextView textoLabelResumo1Conta;
+    private TextView textoLabelResumo2Conta;
+    private TextView textoLabelResumo3Conta;
+    private TextView textoAtalhoPrincipalConta;
+    private TextView textoDescricaoAtalhoPrincipalConta;
+    private TextView textoAtalhoEditarConta;
+    private TextView textoDescricaoAtalhoEditarConta;
+    private TextView textoAbrirConfiguracoesConta;
+    private TextView textoDescricaoConfiguracoesConta;
     private ShapeableImageView imagemPerfilConta;
     private TextView textoNomeUsuarioConta;
     private TextView textoEmailUsuarioConta;
@@ -65,6 +85,8 @@ public class ContaActivity extends AppCompatActivity {
     private TextView textoVazioFavoritosConta;
     private TextView textoTituloSecaoConfiguracoes;
     private TextView textoSubtituloHeroConta;
+    private TextView textoTituloConta;
+    private TextView textoDescricaoConta;
 
     private TextView textoUsernameConta;
     private TextView textoIdadeConta;
@@ -85,20 +107,19 @@ public class ContaActivity extends AppCompatActivity {
     private LinearLayout atalhoFavoritos;
     private LinearLayout atalhoConversas;
     private LinearLayout atalhoEditarPerfil;
-
     private LinearLayout itemAbrirConfiguracoes;
 
     private DestinoAdapter favoritosAdapter;
     private final List<Destino> favoritosExibidos = new ArrayList<>();
+
     private TextView textoNumeroFavoritosConta;
     private TextView textoNumeroPostsConta;
     private TextView textoNumeroAvaliacoesConta;
+
     private ActivityResultLauncher<Intent> launcherGaleria;
 
     private boolean sincronizandoPerfil = false;
     private boolean atualizandoUsername = false;
-    private TextView textoTituloConta;
-    private TextView textoDescricaoConta;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -110,6 +131,7 @@ public class ContaActivity extends AppCompatActivity {
         favoritosStorage = new FavoritosStorage(this);
         destinoStorage = new DestinoStorage(this);
         forumStorage = new ForumStorage(this);
+        pacoteStorage = new PacoteStorage(this);
 
         aplicarModoImersivo();
         configurarLauncherGaleria();
@@ -134,6 +156,7 @@ public class ContaActivity extends AppCompatActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+
         if (hasFocus) {
             aplicarModoImersivo();
         }
@@ -141,12 +164,7 @@ public class ContaActivity extends AppCompatActivity {
 
     private void aplicarModoImersivo() {
         getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                        | View.SYSTEM_UI_FLAG_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         );
     }
 
@@ -159,18 +177,26 @@ public class ContaActivity extends AppCompatActivity {
                     }
 
                     Uri uriSelecionada = result.getData().getData();
+
                     if (uriSelecionada == null) {
-                        Toast.makeText(this, "Não foi possível obter a imagem", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, "Não foi possível obter a imagem.", Toast.LENGTH_SHORT).show();
                         return;
                     }
 
                     try {
                         salvarPermissaoUri(uriSelecionada);
-                        sessionManager.salvarFotoUsuario(uriSelecionada.toString());
-                        preencherDadosUsuario();
-                        Toast.makeText(this, "Foto atualizada com sucesso", Toast.LENGTH_SHORT).show();
+
+                        if (sessionManager.isContaAgencia()) {
+                            sessionManager.salvarFotoAgencia(uriSelecionada.toString());
+                            preencherDadosAgencia();
+                            Toast.makeText(this, "Foto da agência atualizada com sucesso.", Toast.LENGTH_SHORT).show();
+                        } else {
+                            sessionManager.salvarFotoUsuario(uriSelecionada.toString());
+                            preencherDadosUsuario();
+                            Toast.makeText(this, "Foto atualizada com sucesso.", Toast.LENGTH_SHORT).show();
+                        }
                     } catch (Exception e) {
-                        Toast.makeText(this, "Erro ao salvar a foto", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, "Erro ao salvar a foto.", Toast.LENGTH_SHORT).show();
                     }
                 }
         );
@@ -187,6 +213,16 @@ public class ContaActivity extends AppCompatActivity {
         textoSubtituloHeroConta = findViewById(R.id.textoSubtituloHeroConta);
         textoTituloConta = findViewById(R.id.textoTituloConta);
         textoDescricaoConta = findViewById(R.id.textoDescricaoConta);
+
+        textoLabelResumo1Conta = findViewById(R.id.textoLabelResumo1Conta);
+        textoLabelResumo2Conta = findViewById(R.id.textoLabelResumo2Conta);
+        textoLabelResumo3Conta = findViewById(R.id.textoLabelResumo3Conta);
+        textoAtalhoPrincipalConta = findViewById(R.id.textoAtalhoPrincipalConta);
+        textoDescricaoAtalhoPrincipalConta = findViewById(R.id.textoDescricaoAtalhoPrincipalConta);
+        textoAtalhoEditarConta = findViewById(R.id.textoAtalhoEditarConta);
+        textoDescricaoAtalhoEditarConta = findViewById(R.id.textoDescricaoAtalhoEditarConta);
+        textoAbrirConfiguracoesConta = findViewById(R.id.textoAbrirConfiguracoesConta);
+        textoDescricaoConfiguracoesConta = findViewById(R.id.textoDescricaoConfiguracoesConta);
 
         textoUsernameConta = findViewById(R.id.textoUsernameConta);
         textoIdadeConta = findViewById(R.id.textoIdadeConta);
@@ -207,7 +243,6 @@ public class ContaActivity extends AppCompatActivity {
         atalhoFavoritos = findViewById(R.id.atalhoFavoritos);
         atalhoConversas = findViewById(R.id.atalhoConversas);
         atalhoEditarPerfil = findViewById(R.id.atalhoEditarPerfil);
-
         itemAbrirConfiguracoes = findViewById(R.id.itemAbrirConfiguracoes);
 
         textoNumeroFavoritosConta = findViewById(R.id.textoNumeroFavoritosConta);
@@ -215,64 +250,101 @@ public class ContaActivity extends AppCompatActivity {
         textoNumeroAvaliacoesConta = findViewById(R.id.textoNumeroAvaliacoesConta);
     }
 
+    private void configurarListaFavoritos() {
+        listaFavoritosConta.setLayoutManager(
+                new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        );
+        listaFavoritosConta.setHasFixedSize(true);
+        listaFavoritosConta.setItemViewCacheSize(6);
+        listaFavoritosConta.setItemAnimator(null);
+
+        favoritosAdapter = new DestinoAdapter(this, favoritosExibidos);
+        listaFavoritosConta.setAdapter(favoritosAdapter);
+    }
+
     private void configurarAcoes() {
         imagemPerfilConta.setOnClickListener(v -> {
             if (!sessionManager.estaLogado()) {
-                Toast.makeText(this, "Entre em uma conta para alterar a foto", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Entre em uma conta para alterar a foto.", Toast.LENGTH_SHORT).show();
                 return;
             }
+
             AnimationUtils.playBounce(v);
             selecionarFoto();
         });
 
         textoAlterarFoto.setOnClickListener(v -> {
             if (!sessionManager.estaLogado()) {
-                Toast.makeText(this, "Entre em uma conta para alterar a foto", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Entre em uma conta para alterar a foto.", Toast.LENGTH_SHORT).show();
                 return;
             }
+
             AnimationUtils.playBounce(v);
             selecionarFoto();
         });
 
         botaoEntrarConta.setOnClickListener(v -> abrirEscolhaAcesso());
-
         botaoCriarConta.setOnClickListener(v -> abrirEscolhaAcesso());
 
         botaoSairConta.setOnClickListener(v -> {
             AnimationUtils.playBounce(v);
-            sessionManager.logout();
-            Toast.makeText(this, "Você saiu da conta", Toast.LENGTH_SHORT).show();
-            atualizarInterface();
+
+            if (!sessionManager.estaLogado()) {
+                Toast.makeText(this, "Nenhuma conta está logada no momento.", Toast.LENGTH_SHORT).show();
+                atualizarInterface();
+                return;
+            }
+
+            confirmarSaidaDaConta();
         });
 
         atalhoFavoritos.setOnClickListener(v -> {
             if (!sessionManager.estaLogado()) {
-                Toast.makeText(this, "Entre em uma conta para ver seus favoritos", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Entre em uma conta para ver seus favoritos.", Toast.LENGTH_SHORT).show();
                 return;
             }
 
             AnimationUtils.playBounce(v);
 
+            if (sessionManager.isContaAgencia()) {
+                startActivity(new Intent(this, GerenciarPacotesAgenciaActivity.class));
+                TransitionHelper.slideForward(this);
+                return;
+            }
+
             if (favoritosExibidos.isEmpty()) {
-                Toast.makeText(this, "Você ainda não favoritou nenhum destino", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Você ainda não favoritou nenhum destino.", Toast.LENGTH_SHORT).show();
             } else {
                 listaFavoritosConta.smoothScrollToPosition(0);
-                Toast.makeText(this, "Seus favoritos estão logo abaixo", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Seus favoritos estão logo abaixo.", Toast.LENGTH_SHORT).show();
             }
         });
 
-        atalhoConversas.setOnClickListener(v ->
-                Toast.makeText(this, "Suas conversas ficarão disponíveis em breve", Toast.LENGTH_SHORT).show()
-        );
+        atalhoConversas.setOnClickListener(v -> {
+            AnimationUtils.playBounce(v);
+
+            if (sessionManager.estaLogado() && sessionManager.isContaAgencia()) {
+                startActivity(new Intent(this, HomeAgenciaActivity.class));
+                TransitionHelper.slideForward(this);
+                return;
+            }
+
+            Toast.makeText(this, "Suas conversas ficarão disponíveis em breve.", Toast.LENGTH_SHORT).show();
+        });
 
         atalhoEditarPerfil.setOnClickListener(v -> {
             if (!sessionManager.estaLogado()) {
-                Toast.makeText(this, "Entre em uma conta para editar seu perfil", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Entre em uma conta para editar seu perfil.", Toast.LENGTH_SHORT).show();
                 return;
             }
 
             AnimationUtils.playBounce(v);
-            abrirDialogCompletarPerfil();
+
+            if (sessionManager.isContaAgencia()) {
+                abrirDialogEditarPerfilAgencia();
+            } else {
+                abrirDialogCompletarPerfil();
+            }
         });
 
         itemAbrirConfiguracoes.setOnClickListener(v -> {
@@ -280,101 +352,6 @@ public class ContaActivity extends AppCompatActivity {
             startActivity(new Intent(this, ConfiguracoesActivity.class));
             TransitionHelper.slideForward(this);
         });
-    }
-
-    private void abrirEscolhaAcesso() {
-        startActivity(new Intent(this, com.example.mapadointercambista.activity.auth.EscolhaAcessoActivity.class));
-        TransitionHelper.slideForward(this);
-    }
-
-    private void salvarComplementoPerfil(String novoUsername, int novaIdade) {
-        String usernameAtual = sessionManager.getUsernameUsuario();
-
-        if (!sessionManager.usernameDisponivelLocalmente(novoUsername)
-                && (usernameAtual == null || !usernameAtual.equalsIgnoreCase(novoUsername))) {
-            Toast.makeText(this, "Esse username já está em uso localmente.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        if (sessionManager.isModoApi() && usernameAtual != null && !usernameAtual.trim().isEmpty()
-                && !usernameAtual.equalsIgnoreCase(novoUsername)) {
-            atualizarUsernameApi(usernameAtual, novoUsername);
-        } else {
-            sessionManager.atualizarUsernameUsuario(usernameAtual, novoUsername);
-        }
-
-        sessionManager.salvarPerfilApi(
-                sessionManager.getPrimeiroNomeUsuario(),
-                sessionManager.getEmailUsuario(),
-                novoUsername,
-                sessionManager.getSobrenomeUsuario(),
-                novaIdade
-        );
-
-        preencherDadosUsuario();
-        textoSubtituloHeroConta.setText(obterSubtituloHeroLogado());
-
-        Toast.makeText(this, "Perfil atualizado com sucesso.", Toast.LENGTH_SHORT).show();
-    }
-
-    private void abrirDialogCompletarPerfil() {
-        View view = getLayoutInflater().inflate(R.layout.dialog_completar_perfil_conta, null);
-
-        EditText inputUsername = view.findViewById(R.id.inputUsernameCompletarPerfil);
-        EditText inputIdade = view.findViewById(R.id.inputIdadeCompletarPerfil);
-
-        String usernameAtual = sessionManager.getUsernameUsuario();
-        int idadeAtual = sessionManager.getIdadeUsuario();
-
-        inputUsername.setText(usernameAtual != null ? usernameAtual : "");
-        if (idadeAtual > 0) {
-            inputIdade.setText(String.valueOf(idadeAtual));
-        }
-
-        inputUsername.setFilters(new InputFilter[]{new InputFilter.LengthFilter(30)});
-        inputIdade.setFilters(new InputFilter[]{new InputFilter.LengthFilter(3)});
-
-        new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle("Completar perfil")
-                .setView(view)
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Salvar", (dialog, which) -> {
-                    String novoUsername = normalizarUsername(inputUsername.getText().toString());
-                    String idadeTexto = inputIdade.getText().toString().trim();
-
-                    if (novoUsername.isEmpty()) {
-                        Toast.makeText(this, "Digite um username.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-
-                    if (novoUsername.length() < 3) {
-                        Toast.makeText(this, "O username deve ter pelo menos 3 caracteres.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-
-                    if (!usernameValido(novoUsername)) {
-                        Toast.makeText(this, "Use apenas letras, números, ponto e underline.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-
-                    int novaIdade = 0;
-                    if (!idadeTexto.isEmpty()) {
-                        try {
-                            novaIdade = Integer.parseInt(idadeTexto);
-                        } catch (NumberFormatException e) {
-                            Toast.makeText(this, "Digite uma idade válida.", Toast.LENGTH_SHORT).show();
-                            return;
-                        }
-
-                        if (novaIdade < 0 || novaIdade > 120) {
-                            Toast.makeText(this, "Digite uma idade válida.", Toast.LENGTH_SHORT).show();
-                            return;
-                        }
-                    }
-
-                    salvarComplementoPerfil(novoUsername, novaIdade);
-                })
-                .show();
     }
 
     private void aplicarMicrointeracoesConta() {
@@ -391,18 +368,6 @@ public class ContaActivity extends AppCompatActivity {
         AnimationUtils.applyPressAnimation(itemAbrirConfiguracoes);
     }
 
-    private void configurarListaFavoritos() {
-        listaFavoritosConta.setLayoutManager(
-                new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
-        );
-        listaFavoritosConta.setHasFixedSize(true);
-        listaFavoritosConta.setItemViewCacheSize(6);
-        listaFavoritosConta.setItemAnimator(null);
-
-        favoritosAdapter = new DestinoAdapter(this, favoritosExibidos);
-        listaFavoritosConta.setAdapter(favoritosAdapter);
-    }
-
     private void atualizarInterface() {
         if (sessionManager.sessaoApiExpirada()) {
             sessionManager.logout();
@@ -412,7 +377,7 @@ public class ContaActivity extends AppCompatActivity {
             if (sessionManager.isContaAgencia()) {
                 aplicarEstadoLogadoAgencia();
             } else {
-                aplicarEstadoLogado();
+                aplicarEstadoLogadoUsuario();
             }
         } else {
             aplicarEstadoVisitante();
@@ -428,89 +393,29 @@ public class ContaActivity extends AppCompatActivity {
         cardInformacoesPerfilConta.setVisibility(View.GONE);
 
         textoTituloConta.setText("Perfil da agência");
-        textoDescricaoConta.setText("Gerencie os dados da sua agência e as preferências da conta");
-
-        textoTituloSecaoConfiguracoes.setText("Configurações");
+        textoDescricaoConta.setText("Gerencie os dados comerciais, pacotes e preferências da agência");
+        textoTituloSecaoConfiguracoes.setText("Configurações da agência");
         textoSubtituloHeroConta.setText("Conta comercial no Mapa do Intercambista");
         textoAlterarFoto.setText("Alterar foto da agência");
+        setTextSeguro(textoLabelResumo1Conta, "Pacotes");
+        setTextSeguro(textoLabelResumo2Conta, "Visualizações");
+        setTextSeguro(textoLabelResumo3Conta, "Avaliações");
+
+        setTextSeguro(textoAtalhoPrincipalConta, "Painel da agência");
+        setTextSeguro(textoDescricaoAtalhoPrincipalConta, "Acompanhe seus pacotes e métricas");
+
+        setTextSeguro(textoAtalhoEditarConta, "Editar agência");
+        setTextSeguro(textoDescricaoAtalhoEditarConta, "Atualize nome fantasia, razão social e username");
+
+        setTextSeguro(textoAbrirConfiguracoesConta, "Configurações da agência");
+        setTextSeguro(textoDescricaoConfiguracoesConta, "Preferências, segurança e suporte");
         botaoSairConta.setVisibility(View.VISIBLE);
 
         preencherDadosAgencia();
         atualizarResumoDaAgencia();
     }
 
-    private void preencherDadosAgencia() {
-        String nomeFantasia = sessionManager.getAgenciaNomeFantasia();
-        String email = sessionManager.getEmailUsuario();
-        String username = sessionManager.getAgenciaUsername();
-        String cnpj = sessionManager.getAgenciaCnpj();
-        String fotoUri = sessionManager.getFotoUsuario();
-
-        textoNomeUsuarioConta.setText(
-                nomeFantasia != null && !nomeFantasia.trim().isEmpty()
-                        ? nomeFantasia
-                        : "Agência"
-        );
-
-        textoEmailUsuarioConta.setText(
-                email != null && !email.trim().isEmpty()
-                        ? email
-                        : "Conta comercial ativa"
-        );
-
-        textoUsernameConta.setText(
-                username != null && !username.trim().isEmpty()
-                        ? "@" + username.trim().toLowerCase()
-                        : "@agencia"
-        );
-
-        textoIdadeConta.setText(
-                cnpj != null && !cnpj.trim().isEmpty()
-                        ? "CNPJ: " + cnpj
-                        : "CNPJ não informado"
-        );
-
-        Glide.with(this).clear(imagemPerfilConta);
-        imagemPerfilConta.setImageDrawable(null);
-        imagemPerfilConta.setImageTintList(null);
-
-        if (fotoUri != null && !fotoUri.isEmpty()) {
-            Glide.with(this)
-                    .load(Uri.parse(fotoUri))
-                    .placeholder(R.drawable.ic_user)
-                    .error(R.drawable.ic_user)
-                    .override(240, 240)
-                    .thumbnail(0.25f)
-                    .circleCrop()
-                    .dontAnimate()
-                    .into(imagemPerfilConta);
-        } else {
-            Bitmap avatar = AvatarUtils.criarAvatarComInicial(this, nomeFantasia, 120);
-            imagemPerfilConta.setImageBitmap(avatar);
-        }
-    }
-
-    private void atualizarResumoDaAgencia() {
-        textoNumeroFavoritosConta.setText("0");
-        textoNumeroPostsConta.setText("0");
-        textoNumeroAvaliacoesConta.setText("0");
-    }
-
-    private String formatarUsernameExibicao(String username) {
-        if (username == null || username.trim().isEmpty()) {
-            return "Defina seu username";
-        }
-        return "@" + username.trim().toLowerCase();
-    }
-
-    private String formatarIdadeExibicao(int idade) {
-        if (idade <= 0) {
-            return "Complete seu perfil";
-        }
-        return idade + " anos";
-    }
-
-    private void aplicarEstadoLogado() {
+    private void aplicarEstadoLogadoUsuario() {
         secaoAcoesVisitante.setVisibility(View.GONE);
         secaoAcoesLogado.setVisibility(View.VISIBLE);
         cardVisitanteConta.setVisibility(View.GONE);
@@ -523,6 +428,18 @@ public class ContaActivity extends AppCompatActivity {
         textoTituloSecaoConfiguracoes.setText("Configurações");
         textoSubtituloHeroConta.setText(obterSubtituloHeroLogado());
         textoAlterarFoto.setText("Alterar foto de perfil");
+        setTextSeguro(textoLabelResumo1Conta, "Favoritos");
+        setTextSeguro(textoLabelResumo2Conta, "Posts");
+        setTextSeguro(textoLabelResumo3Conta, "Avaliações");
+
+        setTextSeguro(textoAtalhoPrincipalConta, "Suas conversas");
+        setTextSeguro(textoDescricaoAtalhoPrincipalConta, "Mensagens e interações em breve");
+
+        setTextSeguro(textoAtalhoEditarConta, "Editar perfil");
+        setTextSeguro(textoDescricaoAtalhoEditarConta, "Atualize seus dados principais");
+
+        setTextSeguro(textoAbrirConfiguracoesConta, "Abrir configurações");
+        setTextSeguro(textoDescricaoConfiguracoesConta, "Preferências, segurança e suporte");
         botaoSairConta.setVisibility(View.VISIBLE);
 
         preencherDadosUsuario();
@@ -540,15 +457,21 @@ public class ContaActivity extends AppCompatActivity {
 
         textoTituloConta.setText("Perfil do usuário");
         textoDescricaoConta.setText("Gerencie seu perfil, favoritos e preferências");
+        textoTituloSecaoConfiguracoes.setText("Configurações");
         textoNomeUsuarioConta.setText("Visitante");
         textoEmailUsuarioConta.setText("Entre para salvar favoritos, participar do fórum e personalizar seu perfil");
         textoAlterarFoto.setText("Faça login para personalizar seu perfil");
         textoSubtituloHeroConta.setText("Seu espaço no Mapa do Intercambista");
-        textoTituloSecaoConfiguracoes.setText("Configurações");
         botaoSairConta.setVisibility(View.GONE);
 
         textoUsernameConta.setText("@visitante");
         textoIdadeConta.setText("Sem conta ativa");
+        setTextSeguro(textoLabelResumo1Conta, "Favoritos");
+        setTextSeguro(textoLabelResumo2Conta, "Posts");
+        setTextSeguro(textoLabelResumo3Conta, "Avaliações");
+
+        setTextSeguro(textoAbrirConfiguracoesConta, "Abrir configurações");
+        setTextSeguro(textoDescricaoConfiguracoesConta, "Preferências, segurança e suporte");
 
         Glide.with(this).clear(imagemPerfilConta);
         imagemPerfilConta.setImageDrawable(null);
@@ -562,24 +485,52 @@ public class ContaActivity extends AppCompatActivity {
         textoNumeroAvaliacoesConta.setText("0");
 
         favoritosExibidos.clear();
-        favoritosAdapter.notifyDataSetChanged();
+
+        if (favoritosAdapter != null) {
+            favoritosAdapter.notifyDataSetChanged();
+        }
     }
 
-    private void selecionarFoto() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.setType("image/*");
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+    private void preencherDadosAgencia() {
+        String nomeFantasia = sessionManager.getAgenciaNomeFantasia();
+        String razaoSocial = sessionManager.getAgenciaRazaoSocial();
+        String email = sessionManager.getEmailUsuario();
+        String username = sessionManager.getAgenciaUsername();
+        String cnpj = sessionManager.getAgenciaCnpj();
+        String fotoUri = sessionManager.getFotoAgencia();
 
-        launcherGaleria.launch(intent);
-    }
+        String nomeExibicao = !isBlank(nomeFantasia) ? nomeFantasia : "Agência";
 
-    private void salvarPermissaoUri(Uri uri) {
-        try {
-            final int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION;
-            getContentResolver().takePersistableUriPermission(uri, flags);
-        } catch (SecurityException ignored) {
+        textoNomeUsuarioConta.setText(nomeExibicao);
+
+        if (!isBlank(email)) {
+            textoEmailUsuarioConta.setText(email);
+        } else if (!isBlank(razaoSocial)) {
+            textoEmailUsuarioConta.setText(razaoSocial);
+        } else {
+            textoEmailUsuarioConta.setText("Conta comercial ativa");
+        }
+
+        textoUsernameConta.setText(!isBlank(username) ? "@" + username.trim().toLowerCase() : "@agencia");
+        textoIdadeConta.setText(!isBlank(cnpj) ? "CNPJ: " + cnpj : "CNPJ não informado");
+
+        Glide.with(this).clear(imagemPerfilConta);
+        imagemPerfilConta.setImageDrawable(null);
+        imagemPerfilConta.setImageTintList(null);
+
+        if (!isBlank(fotoUri)) {
+            Glide.with(this)
+                    .load(Uri.parse(fotoUri))
+                    .placeholder(R.drawable.ic_user)
+                    .error(R.drawable.ic_user)
+                    .override(240, 240)
+                    .thumbnail(0.25f)
+                    .circleCrop()
+                    .dontAnimate()
+                    .into(imagemPerfilConta);
+        } else {
+            Bitmap avatar = AvatarUtils.criarAvatarComInicial(this, nomeExibicao, 120);
+            imagemPerfilConta.setImageBitmap(avatar);
         }
     }
 
@@ -590,20 +541,9 @@ public class ContaActivity extends AppCompatActivity {
         String username = sessionManager.getUsernameUsuario();
         int idade = sessionManager.getIdadeUsuario();
 
-        textoNomeUsuarioConta.setText(
-                nomeCompleto != null && !nomeCompleto.trim().isEmpty()
-                        ? nomeCompleto
-                        : "Usuário"
-        );
-
-        textoEmailUsuarioConta.setText(
-                email != null && !email.trim().isEmpty()
-                        ? email
-                        : "Conta ativa no aplicativo"
-        );
-
+        textoNomeUsuarioConta.setText(!isBlank(nomeCompleto) ? nomeCompleto : "Usuário");
+        textoEmailUsuarioConta.setText(!isBlank(email) ? email : "Conta ativa no aplicativo");
         textoAlterarFoto.setText("Alterar foto de perfil");
-
         textoUsernameConta.setText(formatarUsernameExibicao(username));
         textoIdadeConta.setText(formatarIdadeExibicao(idade));
 
@@ -611,7 +551,7 @@ public class ContaActivity extends AppCompatActivity {
         imagemPerfilConta.setImageDrawable(null);
         imagemPerfilConta.setImageTintList(null);
 
-        if (fotoUri != null && !fotoUri.isEmpty()) {
+        if (!isBlank(fotoUri)) {
             Glide.with(this)
                     .load(Uri.parse(fotoUri))
                     .placeholder(R.drawable.ic_user)
@@ -625,6 +565,28 @@ public class ContaActivity extends AppCompatActivity {
             Bitmap avatar = AvatarUtils.criarAvatarComInicial(this, nomeCompleto, 120);
             imagemPerfilConta.setImageBitmap(avatar);
         }
+    }
+
+    private void atualizarResumoDaAgencia() {
+        List<PacoteIntercambio> pacotes = pacoteStorage.carregarPacotes();
+
+        int totalPacotes = 0;
+        int visualizacoes = 0;
+        int avaliacoes = 0;
+
+        for (PacoteIntercambio pacote : pacotes) {
+            if (!PacoteSecurityUtils.pacotePertenceAgenciaLogada(pacote, sessionManager)) {
+                continue;
+            }
+
+            totalPacotes++;
+            visualizacoes += Math.max(pacote.getVisualizacoes(), 0);
+            avaliacoes += Math.max(pacote.getAvaliacoes(), 0);
+        }
+
+        textoNumeroFavoritosConta.setText(String.valueOf(totalPacotes));
+        textoNumeroPostsConta.setText(String.valueOf(visualizacoes));
+        textoNumeroAvaliacoesConta.setText(String.valueOf(avaliacoes));
     }
 
     private void carregarFavoritos() {
@@ -660,7 +622,8 @@ public class ContaActivity extends AppCompatActivity {
 
     private void atualizarResumoDoUsuario() {
         String emailUsuario = sessionManager.getEmailUsuario();
-        if (emailUsuario == null || emailUsuario.trim().isEmpty()) {
+
+        if (isBlank(emailUsuario)) {
             textoNumeroPostsConta.setText("0");
             textoNumeroAvaliacoesConta.setText("0");
             return;
@@ -668,6 +631,7 @@ public class ContaActivity extends AppCompatActivity {
 
         int quantidadePosts = 0;
         List<PostForum> posts = forumStorage.carregarPosts();
+
         for (PostForum post : posts) {
             if (post != null
                     && post.getAutorEmail() != null
@@ -678,6 +642,7 @@ public class ContaActivity extends AppCompatActivity {
 
         int quantidadeAvaliacoes = 0;
         List<Destino> destinos = destinoStorage.carregarDestinos();
+
         for (Destino destino : destinos) {
             if (destino == null || destino.getListaAvaliacoes() == null) {
                 continue;
@@ -696,31 +661,335 @@ public class ContaActivity extends AppCompatActivity {
         textoNumeroAvaliacoesConta.setText(String.valueOf(quantidadeAvaliacoes));
     }
 
-    private String obterSubtituloHeroLogado() {
-        String username = sessionManager.getUsernameUsuario();
-        int idade = sessionManager.getIdadeUsuario();
+    private void selecionarFoto() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.setType("image/*");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
 
-        if (username != null && !username.isEmpty() && idade > 0) {
-            return "@" + username + " • " + idade + " anos";
+        launcherGaleria.launch(intent);
+    }
+
+    private void salvarPermissaoUri(Uri uri) {
+        try {
+            final int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION;
+            getContentResolver().takePersistableUriPermission(uri, flags);
+        } catch (SecurityException ignored) {
+        }
+    }
+
+    private void confirmarSaidaDaConta() {
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Sair da conta")
+                .setMessage("Tem certeza que deseja sair da sua conta?")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Sair", (dialog, which) -> executarLogoutSeguro())
+                .show();
+    }
+
+    private void executarLogoutSeguro() {
+        sincronizandoPerfil = false;
+        atualizandoUsername = false;
+
+        limparEstadoGoogleCredentialManager();
+
+        sessionManager.logout();
+
+        favoritosExibidos.clear();
+
+        if (favoritosAdapter != null) {
+            favoritosAdapter.notifyDataSetChanged();
         }
 
-        if (username != null && !username.isEmpty()) {
-            return "@" + username + " • Perfil em configuração";
+        Glide.with(this).clear(imagemPerfilConta);
+        imagemPerfilConta.setImageDrawable(null);
+        imagemPerfilConta.setImageTintList(null);
+
+        Toast.makeText(this, "Você saiu da conta.", Toast.LENGTH_SHORT).show();
+
+        Intent intent = new Intent(this, com.example.mapadointercambista.activity.main.MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
+    }
+
+    private void limparEstadoGoogleCredentialManager() {
+        CredentialManager credentialManager = CredentialManager.create(this);
+        ClearCredentialStateRequest request = new ClearCredentialStateRequest();
+
+        credentialManager.clearCredentialStateAsync(
+                request,
+                null,
+                ContextCompat.getMainExecutor(this),
+                new CredentialManagerCallback<Void, ClearCredentialException>() {
+                    @Override
+                    public void onResult(Void result) {
+                        android.util.Log.d("SESSION_DEBUG", "Credential Manager limpo com sucesso.");
+                    }
+
+                    @Override
+                    public void onError(@NonNull ClearCredentialException e) {
+                        android.util.Log.e(
+                                "SESSION_DEBUG",
+                                "Erro ao limpar Credential Manager: " + e.getClass().getSimpleName(),
+                                e
+                        );
+                    }
+                }
+        );
+    }
+
+    private void abrirEscolhaAcesso() {
+        startActivity(new Intent(this, com.example.mapadointercambista.activity.auth.EscolhaAcessoActivity.class));
+        TransitionHelper.slideForward(this);
+    }
+
+    private void abrirDialogCompletarPerfil() {
+        View view = getLayoutInflater().inflate(R.layout.dialog_completar_perfil_conta, null);
+
+        EditText inputUsername = view.findViewById(R.id.inputUsernameCompletarPerfil);
+        EditText inputIdade = view.findViewById(R.id.inputIdadeCompletarPerfil);
+
+        String usernameAtual = sessionManager.getUsernameUsuario();
+        int idadeAtual = sessionManager.getIdadeUsuario();
+
+        inputUsername.setText(usernameAtual != null ? usernameAtual : "");
+
+        if (idadeAtual > 0) {
+            inputIdade.setText(String.valueOf(idadeAtual));
         }
 
-        if (idade > 0) {
-            return "Perfil ativo • " + idade + " anos";
+        inputUsername.setFilters(new InputFilter[]{new InputFilter.LengthFilter(30)});
+        inputIdade.setFilters(new InputFilter[]{new InputFilter.LengthFilter(3)});
+
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Completar perfil")
+                .setView(view)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Salvar", (dialog, which) -> {
+                    String novoUsername = normalizarUsername(inputUsername.getText().toString());
+                    String idadeTexto = inputIdade.getText().toString().trim();
+
+                    if (novoUsername.isEmpty()) {
+                        Toast.makeText(this, "Digite um username.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    if (novoUsername.length() < 3) {
+                        Toast.makeText(this, "O username deve ter pelo menos 3 caracteres.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    if (!usernameValido(novoUsername)) {
+                        Toast.makeText(this, "Use apenas letras, números, ponto e underline.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    int novaIdade = 0;
+
+                    if (!idadeTexto.isEmpty()) {
+                        try {
+                            novaIdade = Integer.parseInt(idadeTexto);
+                        } catch (NumberFormatException e) {
+                            Toast.makeText(this, "Digite uma idade válida.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        if (novaIdade < 0 || novaIdade > 120) {
+                            Toast.makeText(this, "Digite uma idade válida.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                    }
+
+                    salvarComplementoPerfil(novoUsername, novaIdade);
+                })
+                .show();
+    }
+
+    private void salvarComplementoPerfil(String novoUsername, int novaIdade) {
+        if (sessionManager.isContaAgencia()) {
+            Toast.makeText(this, "Use a edição de perfil da agência.", Toast.LENGTH_SHORT).show();
+            return;
         }
 
-        return "Complete seu perfil no Mapa do Intercambista";
+        String usernameAtual = sessionManager.getUsernameUsuario();
+
+        if (!sessionManager.usernameDisponivelLocalmente(novoUsername)
+                && (usernameAtual == null || !usernameAtual.equalsIgnoreCase(novoUsername))) {
+            Toast.makeText(this, "Esse username já está em uso localmente.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (sessionManager.isModoApi()
+                && usernameAtual != null
+                && !usernameAtual.trim().isEmpty()
+                && !usernameAtual.equalsIgnoreCase(novoUsername)) {
+            atualizarUsernameApi(usernameAtual, novoUsername);
+        } else {
+            sessionManager.atualizarUsernameUsuario(usernameAtual, novoUsername);
+        }
+
+        sessionManager.salvarPerfilApi(
+                sessionManager.getPrimeiroNomeUsuario(),
+                sessionManager.getEmailUsuario(),
+                novoUsername,
+                sessionManager.getSobrenomeUsuario(),
+                novaIdade
+        );
+
+        preencherDadosUsuario();
+        textoSubtituloHeroConta.setText(obterSubtituloHeroLogado());
+
+        Toast.makeText(this, "Perfil atualizado com sucesso.", Toast.LENGTH_SHORT).show();
+    }
+
+    private void abrirDialogEditarPerfilAgencia() {
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(dpToPx(8), dpToPx(8), dpToPx(8), 0);
+
+        EditText inputNomeFantasia = criarInputDialogAgencia("Nome fantasia");
+        EditText inputRazaoSocial = criarInputDialogAgencia("Razão social");
+        EditText inputUsername = criarInputDialogAgencia("Username da agência");
+
+        inputNomeFantasia.setText(sessionManager.getAgenciaNomeFantasia());
+        inputRazaoSocial.setText(sessionManager.getAgenciaRazaoSocial());
+        inputUsername.setText(sessionManager.getAgenciaUsername());
+
+        inputNomeFantasia.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
+        inputRazaoSocial.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});
+        inputUsername.setFilters(new InputFilter[]{new InputFilter.LengthFilter(30)});
+
+        container.addView(inputNomeFantasia);
+        container.addView(inputRazaoSocial);
+        container.addView(inputUsername);
+
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Editar perfil da agência")
+                .setView(container)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Salvar", (dialog, which) -> {
+                    String nomeFantasia = InputSecurityUtils.sanitizeUserText(inputNomeFantasia.getText().toString());
+                    String razaoSocial = InputSecurityUtils.sanitizeUserText(inputRazaoSocial.getText().toString());
+                    String novoUsername = normalizarUsername(inputUsername.getText().toString());
+
+                    if (nomeFantasia.length() < 2) {
+                        Toast.makeText(this, "Digite um nome fantasia válido.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    if (razaoSocial.length() < 3) {
+                        Toast.makeText(this, "Digite uma razão social válida.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    if (novoUsername.length() < 3) {
+                        Toast.makeText(this, "O username deve ter pelo menos 3 caracteres.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    if (!usernameValido(novoUsername)) {
+                        Toast.makeText(this, "Use apenas letras, números, ponto e underline.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    if (InputSecurityUtils.containsSuspiciousPattern(nomeFantasia)
+                            || InputSecurityUtils.containsSuspiciousPattern(razaoSocial)
+                            || InputSecurityUtils.containsSuspiciousPattern(novoUsername)) {
+                        Toast.makeText(this, "Os dados informados possuem conteúdo inválido.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    salvarPerfilAgencia(nomeFantasia, razaoSocial, novoUsername);
+                })
+                .show();
+    }
+
+    private EditText criarInputDialogAgencia(String hint) {
+        EditText input = new EditText(this);
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dpToPx(56)
+        );
+        params.setMargins(0, dpToPx(8), 0, dpToPx(8));
+
+        input.setLayoutParams(params);
+        input.setHint(hint);
+        input.setSingleLine(true);
+        input.setMaxLines(1);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setBackgroundResource(R.drawable.bg_input);
+        input.setPadding(dpToPx(14), 0, dpToPx(14), 0);
+        input.setTextColor(getColor(R.color.text_primary));
+        input.setHintTextColor(getColor(R.color.text_secondary));
+        input.setTextSize(15);
+
+        return input;
+    }
+
+    private void salvarPerfilAgencia(String nomeFantasia,
+                                     String razaoSocial,
+                                     String novoUsername) {
+        String usernameAtual = sessionManager.getAgenciaUsername();
+        String emailAgencia = sessionManager.getEmailUsuario();
+
+        boolean usernameMudou = usernameAtual != null
+                && !usernameAtual.trim().isEmpty()
+                && !usernameAtual.equalsIgnoreCase(novoUsername);
+
+        if (usernameMudou && !sessionManager.usernameAgenciaDisponivelLocalmente(novoUsername)) {
+            Toast.makeText(this, "Esse username de agência já está em uso localmente.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        boolean sucesso;
+
+        if (sessionManager.isModoApi()) {
+            sessionManager.atualizarPerfilAgenciaApiCache(
+                    razaoSocial,
+                    nomeFantasia,
+                    novoUsername,
+                    sessionManager.getAgenciaCnpj()
+            );
+            sucesso = true;
+        } else {
+            sucesso = sessionManager.atualizarPerfilAgenciaLocal(
+                    razaoSocial,
+                    nomeFantasia,
+                    novoUsername
+            );
+        }
+
+        if (!sucesso) {
+            Toast.makeText(this, "Não foi possível atualizar a agência.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (usernameMudou) {
+            int pacotesAtualizados = new PacoteStorage(this)
+                    .atualizarUsernameAgenciaNosPacotes(emailAgencia, usernameAtual, novoUsername);
+
+            android.util.Log.d("AGENCIA_DEBUG", "Pacotes atualizados após username: " + pacotesAtualizados);
+        }
+
+        preencherDadosAgencia();
+        atualizarResumoDaAgencia();
+        textoSubtituloHeroConta.setText("Conta comercial no Mapa do Intercambista");
+
+        Toast.makeText(this, "Perfil da agência atualizado com sucesso.", Toast.LENGTH_SHORT).show();
     }
 
     private void tentarSincronizarPerfilApi() {
-        if (!sessionManager.estaLogado() || !sessionManager.isModoApi() || sessionManager.isContaAgencia()) {
+        if (!sessionManager.estaLogado()
+                || !sessionManager.isModoApi()
+                || sessionManager.isContaAgencia()) {
             return;
         }
 
         String username = sessionManager.getUsernameUsuario();
+
         if (username == null || username.trim().isEmpty()) {
             return;
         }
@@ -767,69 +1036,6 @@ public class ContaActivity extends AppCompatActivity {
         });
     }
 
-    private void abrirDialogEditarUsername() {
-        String usernameAtual = sessionManager.getUsernameUsuario();
-
-        if (usernameAtual == null || usernameAtual.trim().isEmpty()) {
-            Toast.makeText(this, "Seu username ainda não está disponível para edição.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        View view = getLayoutInflater().inflate(R.layout.dialog_input_simples, null);
-        EditText input = view.findViewById(R.id.inputDialogSimples);
-
-        input.setHint("Novo username");
-        input.setText(usernameAtual);
-        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(30)});
-
-        new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle("Editar username")
-                .setView(view)
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Salvar", (dialog, which) -> {
-                    String novoUsername = normalizarUsername(input.getText().toString());
-
-                    if (atualizandoUsername) {
-                        return;
-                    }
-
-                    if (novoUsername.isEmpty()) {
-                        Toast.makeText(this, "Digite um username.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-
-                    if (novoUsername.length() < 3) {
-                        Toast.makeText(this, "O username deve ter pelo menos 3 caracteres.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-
-                    if (!usernameValido(novoUsername)) {
-                        Toast.makeText(this, "Use apenas letras, números, ponto e underline.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-
-                    if (novoUsername.equalsIgnoreCase(usernameAtual)) {
-                        Toast.makeText(this, "Digite um username diferente do atual.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-
-                    if (!sessionManager.usernameDisponivelLocalmente(novoUsername)) {
-                        Toast.makeText(this, "Esse username já está em uso localmente.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-
-                    if (!sessionManager.isModoApi()) {
-                        sessionManager.atualizarUsernameUsuario(usernameAtual, novoUsername);
-                        preencherDadosUsuario();
-                        Toast.makeText(this, "Username atualizado localmente.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-
-                    atualizarUsernameApi(usernameAtual, novoUsername);
-                })
-                .show();
-    }
-
     private void atualizarUsernameApi(String usernameAtual, String novoUsername) {
         if (atualizandoUsername) {
             return;
@@ -851,6 +1057,7 @@ public class ContaActivity extends AppCompatActivity {
                 }
 
                 IntercambistaResponseDto body = response.body();
+
                 String usernameFinal = body.getUsername() != null && !body.getUsername().trim().isEmpty()
                         ? body.getUsername().trim().toLowerCase()
                         : novoUsername;
@@ -878,14 +1085,65 @@ public class ContaActivity extends AppCompatActivity {
         });
     }
 
+    private String obterSubtituloHeroLogado() {
+        String username = sessionManager.getUsernameUsuario();
+        int idade = sessionManager.getIdadeUsuario();
+
+        if (!isBlank(username) && idade > 0) {
+            return "@" + username + " • " + idade + " anos";
+        }
+
+        if (!isBlank(username)) {
+            return "@" + username + " • Perfil em configuração";
+        }
+
+        if (idade > 0) {
+            return "Perfil ativo • " + idade + " anos";
+        }
+
+        return "Complete seu perfil no Mapa do Intercambista";
+    }
+
+    private String formatarUsernameExibicao(String username) {
+        if (isBlank(username)) {
+            return "Defina seu username";
+        }
+
+        return "@" + username.trim().toLowerCase();
+    }
+
+    private String formatarIdadeExibicao(int idade) {
+        if (idade <= 0) {
+            return "Complete seu perfil";
+        }
+
+        return idade + " anos";
+    }
+
     private String normalizarUsername(String valor) {
         if (valor == null) {
             return "";
         }
+
         return valor.trim().toLowerCase();
     }
 
     private boolean usernameValido(String username) {
-        return username.matches("^[a-z0-9._]+$");
+        return username != null && username.matches("^[a-z0-9._]+$");
     }
+
+    private boolean isBlank(String valor) {
+        return valor == null || valor.trim().isEmpty();
+    }
+
+    private int dpToPx(int dp) {
+        return Math.round(dp * getResources().getDisplayMetrics().density);
+    }
+
+    private void setTextSeguro(TextView textView, String texto) {
+        if (textView != null) {
+            textView.setText(texto);
+        }
+    }
+
 }

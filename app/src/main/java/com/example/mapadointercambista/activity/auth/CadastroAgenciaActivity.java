@@ -21,6 +21,8 @@ import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.network.ApiService;
 import com.example.mapadointercambista.util.EmailUtils;
 import com.example.mapadointercambista.util.FiltroSenha;
+import com.example.mapadointercambista.util.InputSecurityUtils;
+import com.example.mapadointercambista.util.KeyboardUtils;
 import com.example.mapadointercambista.util.SenhaUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.button.MaterialButton;
@@ -68,6 +70,12 @@ public class CadastroAgenciaActivity extends AppCompatActivity {
         botaoCadastrar = findViewById(R.id.botaoCadastrarAgencia);
         scrollCadastro = findViewById(R.id.scrollCadastroAgencia);
 
+        KeyboardUtils.aplicarAjusteTeclado(
+                this,
+                findViewById(R.id.scrollCadastroAgencia),
+                scrollCadastro
+        );
+
         InputFilter[] filtrosSenha = new InputFilter[]{
                 new InputFilter.LengthFilter(32),
                 new FiltroSenha()
@@ -79,8 +87,8 @@ public class CadastroAgenciaActivity extends AppCompatActivity {
         olhoSenha.setOnClickListener(v -> alternarSenhaPrincipal());
         olhoConfirmarSenha.setOnClickListener(v -> alternarConfirmacaoSenha());
 
-        configurarScrollCampoSenha(inputSenha, scrollCadastro);
-        configurarScrollCampoSenha(inputConfirmarSenha, scrollCadastro);
+        // configurarScrollCampoSenha(inputSenha, scrollCadastro);
+        // configurarScrollCampoSenha(inputConfirmarSenha, scrollCadastro);
 
         findViewById(R.id.botaoVoltarCadastroAgencia).setOnClickListener(v -> {
             finish();
@@ -88,11 +96,11 @@ public class CadastroAgenciaActivity extends AppCompatActivity {
         });
 
         botaoCadastrar.setOnClickListener(v -> {
-            String razaoSocial = inputRazaoSocial.getText().toString().trim();
-            String nomeFantasia = inputNomeFantasia.getText().toString().trim();
+            String razaoSocial = InputSecurityUtils.sanitizeUserText(inputRazaoSocial.getText().toString());
+            String nomeFantasia = InputSecurityUtils.sanitizeUserText(inputNomeFantasia.getText().toString());
             String cnpj = normalizarCnpj(inputCnpj.getText().toString());
             String username = normalizarUsername(inputUsername.getText().toString());
-            String email = inputEmail.getText().toString().trim();
+            String email = inputEmail.getText().toString().trim().toLowerCase();
             String senha = inputSenha.getText().toString();
             String confirmarSenha = inputConfirmarSenha.getText().toString();
 
@@ -117,6 +125,14 @@ public class CadastroAgenciaActivity extends AppCompatActivity {
             if (nomeFantasia.length() < 2) {
                 inputNomeFantasia.setError("Digite um nome fantasia válido");
                 inputNomeFantasia.requestFocus();
+                return;
+            }
+
+            if (InputSecurityUtils.containsSuspiciousPattern(razaoSocial)
+                    || InputSecurityUtils.containsSuspiciousPattern(nomeFantasia)
+                    || InputSecurityUtils.containsSuspiciousPattern(username)
+                    || InputSecurityUtils.containsSuspiciousPattern(email)) {
+                Toast.makeText(this, "Os dados informados possuem conteúdo inválido.", Toast.LENGTH_SHORT).show();
                 return;
             }
 
@@ -194,7 +210,7 @@ public class CadastroAgenciaActivity extends AppCompatActivity {
                 return;
             }
 
-            tentarCadastroAgenciaApi(razaoSocial, nomeFantasia, cnpj, username, email, senha);
+            tentarCadastroAgenciaApiComFallback(razaoSocial, nomeFantasia, cnpj, username, email, senha);
         });
     }
 
@@ -212,12 +228,12 @@ public class CadastroAgenciaActivity extends AppCompatActivity {
         }
     }
 
-    private void tentarCadastroAgenciaApi(String razaoSocial,
-                                          String nomeFantasia,
-                                          String cnpj,
-                                          String username,
-                                          String email,
-                                          String senha) {
+    private void tentarCadastroAgenciaApiComFallback(String razaoSocial,
+                                                     String nomeFantasia,
+                                                     String cnpj,
+                                                     String username,
+                                                     String email,
+                                                     String senha) {
         setLoading(true);
 
         SessionManager sessionManager = new SessionManager(this);
@@ -257,7 +273,16 @@ public class CadastroAgenciaActivity extends AppCompatActivity {
                     return;
                 }
 
-                Toast.makeText(CadastroAgenciaActivity.this, "Não foi possível cadastrar a agência.", Toast.LENGTH_SHORT).show();
+                cadastrarAgenciaLocalmente(
+                        sessionManager,
+                        razaoSocial,
+                        nomeFantasia,
+                        cnpj,
+                        username,
+                        email,
+                        senha,
+                        "API indisponível para cadastro remoto. Agência salva localmente."
+                );
             }
 
             @Override
@@ -266,9 +291,56 @@ public class CadastroAgenciaActivity extends AppCompatActivity {
                     setLoading(false);
                 }
 
-                Toast.makeText(CadastroAgenciaActivity.this, "Falha ao conectar. Tente novamente.", Toast.LENGTH_LONG).show();
+                cadastrarAgenciaLocalmente(
+                        sessionManager,
+                        razaoSocial,
+                        nomeFantasia,
+                        cnpj,
+                        username,
+                        email,
+                        senha,
+                        "API indisponível. Agência salva localmente."
+                );
             }
         });
+    }
+
+    private void cadastrarAgenciaLocalmente(SessionManager sessionManager,
+                                            String razaoSocial,
+                                            String nomeFantasia,
+                                            String cnpj,
+                                            String username,
+                                            String email,
+                                            String senha,
+                                            String mensagemSucesso) {
+        boolean cadastradoLocal = sessionManager.cadastrarAgenciaLocal(
+                razaoSocial,
+                nomeFantasia,
+                cnpj,
+                username,
+                email,
+                senha
+        );
+
+        if (cadastradoLocal) {
+            inputSenha.setText("");
+            inputConfirmarSenha.setText("");
+
+            Toast.makeText(
+                    CadastroAgenciaActivity.this,
+                    mensagemSucesso,
+                    Toast.LENGTH_LONG
+            ).show();
+
+            abrirContaAgencia();
+            return;
+        }
+
+        Toast.makeText(
+                CadastroAgenciaActivity.this,
+                "Já existe uma agência local com este e-mail, username ou CNPJ.",
+                Toast.LENGTH_LONG
+        ).show();
     }
 
     private void abrirContaAgencia() {

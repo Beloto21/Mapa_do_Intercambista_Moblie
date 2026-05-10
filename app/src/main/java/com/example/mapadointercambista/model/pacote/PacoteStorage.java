@@ -212,4 +212,47 @@ public class PacoteStorage {
 
         return false;
     }
+
+    public int atualizarUsernameAgenciaNosPacotes(String emailAgencia,
+                                                  String usernameAntigo,
+                                                  String usernameNovo) {
+        String emailSeguro = normalizar(emailAgencia);
+        String usernameAntigoSeguro = normalizar(usernameAntigo);
+        String usernameNovoSeguro = normalizar(usernameNovo);
+
+        if (usernameNovoSeguro.isEmpty()) {
+            return 0;
+        }
+
+        List<PacoteIntercambio> pacotes = carregarPacotes();
+        int alterados = 0;
+
+        for (PacoteIntercambio pacote : pacotes) {
+            if (pacote == null) {
+                continue;
+            }
+
+            String pacoteEmail = normalizar(pacote.getAgenciaEmail());
+            String pacoteUsername = normalizar(pacote.getAgenciaUsername());
+
+            boolean pertencePorEmail = !emailSeguro.isEmpty() && pacoteEmail.equals(emailSeguro);
+            boolean pertencePorUsernameAntigo = !usernameAntigoSeguro.isEmpty()
+                    && pacoteUsername.equals(usernameAntigoSeguro);
+
+            if (pertencePorEmail || pertencePorUsernameAntigo) {
+                pacote.setAgenciaUsername(usernameNovoSeguro);
+                alterados++;
+            }
+        }
+
+        if (alterados > 0) {
+            salvarPacotes(pacotes);
+        }
+
+        return alterados;
+    }
+
+    private String normalizar(String valor) {
+        return valor == null ? "" : valor.trim().toLowerCase();
+    }
 }

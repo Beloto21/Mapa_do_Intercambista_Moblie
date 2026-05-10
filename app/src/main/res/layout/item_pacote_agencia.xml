@@ -14,7 +14,7 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="106dp"
+        android:layout_height="132dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:padding="10dp">
@@ -22,10 +22,10 @@
         <ImageView
             android:id="@+id/imagemPacoteAgencia"
             android:layout_width="96dp"
-            android:layout_height="82dp"
+            android:layout_height="104dp"
             android:contentDescription="Imagem do pacote"
             android:scaleType="centerCrop"
-            android:src="@drawable/inglaterra" />
+            android:src="@drawable/ic_world" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -50,6 +50,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="8 semanas"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
@@ -58,14 +60,20 @@
                 android:id="@+id/textoLocalPacoteAgencia"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="Oxford, Inglaterra"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
+            <Space
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
                 android:text="A partir de:"
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
@@ -74,6 +82,9 @@
                 android:id="@+id/textoPrecoPacoteAgencia"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="R$ 12.500"
                 android:textColor="@color/brand_blue"
                 android:textSize="15sp"
@@ -95,11 +106,15 @@
                 android:src="@drawable/ic_more_vert"
                 app:tint="@color/text_primary" />
 
+            <Space
+                android:layout_width="1dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
             <TextView
                 android:id="@+id/textoStatusPacoteAgencia"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="36dp"
                 android:background="@drawable/bg_badge_voce"
                 android:paddingStart="10dp"
                 android:paddingTop="3dp"

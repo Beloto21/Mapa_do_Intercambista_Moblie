@@ -21,10 +21,12 @@ public class SessionManager {
     private static final String PREF_NAME = "mapa_intercambista_session";
     private static final String KEY_USUARIOS = "usuarios";
     private static final String KEY_EMAIL_LOGADO = "email_logado";
+    private static final String KEY_API_AGENCIA_FOTO_URI = "api_agencia_foto_uri";
+    private static final String KEY_LOCAL_AGENCIA_FOTO_PREFIX = "local_agencia_foto_";
     private static final String KEY_TOKEN = "token";
     private static final String KEY_TOKEN_EXPIRATION = "token_expiration";
     private static final String KEY_AUTH_MODE = "auth_mode";
-
+    private static final String KEY_AGENCIAS = "agencias";
     private static final String KEY_API_NOME = "api_nome";
     private static final String KEY_API_USERNAME = "api_username";
     private static final String KEY_API_SOBRENOME = "api_sobrenome";
@@ -109,6 +111,112 @@ public class SessionManager {
         return false;
     }
 
+    public boolean cadastrarAgenciaLocal(String razaoSocial,
+                                         String nomeFantasia,
+                                         String cnpj,
+                                         String username,
+                                         String email,
+                                         String senha) {
+        String razaoSocialSegura = valorSeguro(razaoSocial);
+        String nomeFantasiaSeguro = valorSeguro(nomeFantasia);
+        String cnpjSeguro = valorSeguro(cnpj).replaceAll("\\D", "");
+        String usernameSeguro = valorSeguro(username).toLowerCase();
+        String emailSeguro = valorSeguro(email).toLowerCase();
+
+        if (emailSeguro.isEmpty() || usernameSeguro.isEmpty() || cnpjSeguro.isEmpty()) {
+            return false;
+        }
+
+        List<Agencia> agencias = carregarAgencias();
+
+        for (Agencia agencia : agencias) {
+            normalizarAgenciaLegada(agencia);
+
+            boolean mesmoEmail = agencia.getEmail().equalsIgnoreCase(emailSeguro);
+            boolean mesmoUsername = agencia.getUsername().equalsIgnoreCase(usernameSeguro);
+            boolean mesmoCnpj = agencia.getCnpj().equals(cnpjSeguro);
+
+            if (mesmoEmail || mesmoUsername || mesmoCnpj) {
+                return false;
+            }
+        }
+
+        String senhaHash = gerarHashSenha(senha);
+
+        agencias.add(new Agencia(
+                razaoSocialSegura,
+                nomeFantasiaSeguro,
+                cnpjSeguro,
+                usernameSeguro,
+                emailSeguro,
+                senhaHash
+        ));
+
+        salvarAgencias(agencias);
+
+        editor.putString(KEY_EMAIL_LOGADO, emailSeguro);
+        editor.putString(KEY_AUTH_MODE, AUTH_MODE_LOCAL);
+        editor.remove(KEY_TOKEN);
+        editor.remove(KEY_TOKEN_EXPIRATION);
+        limparCachePerfilApi();
+        limparCachePerfilAgenciaApi();
+        editor.putString(KEY_ACCOUNT_TYPE, ACCOUNT_TYPE_AGENCIA);
+        editor.apply();
+
+        return true;
+    }
+
+    public boolean fazerLoginAgenciaLocal(String email, String senha) {
+        String emailSeguro = valorSeguro(email).toLowerCase();
+
+        if (emailSeguro.isEmpty()) {
+            return false;
+        }
+
+        List<Agencia> agencias = carregarAgencias();
+
+        for (Agencia agencia : agencias) {
+            normalizarAgenciaLegada(agencia);
+
+            if (agencia.getEmail().equalsIgnoreCase(emailSeguro)
+                    && verificarSenha(senha, agencia.getSenhaHash())) {
+
+                editor.putString(KEY_EMAIL_LOGADO, agencia.getEmail());
+                editor.putString(KEY_AUTH_MODE, AUTH_MODE_LOCAL);
+                editor.remove(KEY_TOKEN);
+                editor.remove(KEY_TOKEN_EXPIRATION);
+                limparCachePerfilApi();
+                limparCachePerfilAgenciaApi();
+                editor.putString(KEY_ACCOUNT_TYPE, ACCOUNT_TYPE_AGENCIA);
+                editor.apply();
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public Agencia getAgenciaLogada() {
+        String emailLogado = prefs.getString(KEY_EMAIL_LOGADO, null);
+
+        if (emailLogado == null || emailLogado.trim().isEmpty()) {
+            return null;
+        }
+
+        List<Agencia> agencias = carregarAgencias();
+
+        for (Agencia agencia : agencias) {
+            normalizarAgenciaLegada(agencia);
+
+            if (agencia.getEmail().equalsIgnoreCase(emailLogado)) {
+                return agencia;
+            }
+        }
+
+        return null;
+    }
+
     public void salvarTipoConta(String tipoConta) {
         editor.putString(KEY_ACCOUNT_TYPE, tipoConta);
         editor.apply();
@@ -141,18 +249,38 @@ public class SessionManager {
     }
 
     public String getAgenciaUsername() {
+        Agencia agencia = getAgenciaLogada();
+        if (agencia != null && !agencia.getUsername().trim().isEmpty()) {
+            return agencia.getUsername();
+        }
+
         return prefs.getString(KEY_API_AGENCIA_USERNAME, "");
     }
 
     public String getAgenciaNomeFantasia() {
+        Agencia agencia = getAgenciaLogada();
+        if (agencia != null && !agencia.getNomeFantasia().trim().isEmpty()) {
+            return agencia.getNomeFantasia();
+        }
+
         return prefs.getString(KEY_API_AGENCIA_NOME_FANTASIA, "");
     }
 
     public String getAgenciaRazaoSocial() {
+        Agencia agencia = getAgenciaLogada();
+        if (agencia != null && !agencia.getRazaoSocial().trim().isEmpty()) {
+            return agencia.getRazaoSocial();
+        }
+
         return prefs.getString(KEY_API_AGENCIA_RAZAO_SOCIAL, "");
     }
 
     public String getAgenciaCnpj() {
+        Agencia agencia = getAgenciaLogada();
+        if (agencia != null && !agencia.getCnpj().trim().isEmpty()) {
+            return agencia.getCnpj();
+        }
+
         return prefs.getString(KEY_API_AGENCIA_CNPJ, "");
     }
 
@@ -180,6 +308,10 @@ public class SessionManager {
     }
 
     public void salvarPerfilApi(String nome, String email, String username, String sobrenome, int idade) {
+        if (isContaAgencia()) {
+            return;
+        }
+
         if (email != null && !email.trim().isEmpty()) {
             editor.putString(KEY_EMAIL_LOGADO, email.trim());
         }
@@ -190,6 +322,144 @@ public class SessionManager {
         editor.putInt(KEY_API_IDADE, Math.max(idade, 0));
         editor.putString(KEY_ACCOUNT_TYPE, ACCOUNT_TYPE_USER);
         editor.apply();
+    }
+
+    public String getEmailSessaoAtual() {
+        String email = prefs.getString(KEY_EMAIL_LOGADO, "");
+        return email != null ? email : "";
+    }
+
+    public boolean usernameAgenciaDisponivelLocalmente(String usernameDesejado) {
+        String usernameSeguro = valorSeguro(usernameDesejado).toLowerCase();
+
+        if (usernameSeguro.isEmpty()) {
+            return false;
+        }
+
+        Agencia agenciaLogada = getAgenciaLogada();
+        String emailAgenciaLogada = agenciaLogada != null ? agenciaLogada.getEmail() : getEmailSessaoAtual();
+
+        List<Agencia> agencias = carregarAgencias();
+
+        for (Agencia agencia : agencias) {
+            if (agencia == null) {
+                continue;
+            }
+
+            normalizarAgenciaLegada(agencia);
+
+            boolean mesmaAgencia = !emailAgenciaLogada.isEmpty()
+                    && agencia.getEmail().equalsIgnoreCase(emailAgenciaLogada);
+
+            if (!mesmaAgencia && agencia.getUsername().equalsIgnoreCase(usernameSeguro)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public boolean atualizarPerfilAgenciaLocal(String razaoSocial,
+                                               String nomeFantasia,
+                                               String novoUsername) {
+        Agencia agenciaLogada = getAgenciaLogada();
+
+        if (agenciaLogada == null) {
+            return false;
+        }
+
+        String emailLogado = agenciaLogada.getEmail();
+        String usernameSeguro = valorSeguro(novoUsername).toLowerCase();
+
+        if (emailLogado.isEmpty() || usernameSeguro.isEmpty()) {
+            return false;
+        }
+
+        List<Agencia> agencias = carregarAgencias();
+
+        for (Agencia agencia : agencias) {
+            if (agencia == null) {
+                continue;
+            }
+
+            normalizarAgenciaLegada(agencia);
+
+            boolean mesmaAgencia = agencia.getEmail().equalsIgnoreCase(emailLogado);
+
+            if (!mesmaAgencia && agencia.getUsername().equalsIgnoreCase(usernameSeguro)) {
+                return false;
+            }
+        }
+
+        boolean alterado = false;
+
+        for (Agencia agencia : agencias) {
+            if (agencia == null) {
+                continue;
+            }
+
+            normalizarAgenciaLegada(agencia);
+
+            if (agencia.getEmail().equalsIgnoreCase(emailLogado)) {
+                agencia.setRazaoSocial(valorSeguro(razaoSocial));
+                agencia.setNomeFantasia(valorSeguro(nomeFantasia));
+                agencia.setUsername(usernameSeguro);
+                alterado = true;
+                break;
+            }
+        }
+
+        if (!alterado) {
+            return false;
+        }
+
+        salvarAgencias(agencias);
+
+        editor.putString(KEY_EMAIL_LOGADO, emailLogado);
+        editor.putString(KEY_AUTH_MODE, AUTH_MODE_LOCAL);
+        editor.putString(KEY_ACCOUNT_TYPE, ACCOUNT_TYPE_AGENCIA);
+        editor.apply();
+
+        return true;
+    }
+
+    public void atualizarPerfilAgenciaApiCache(String razaoSocial,
+                                               String nomeFantasia,
+                                               String novoUsername,
+                                               String cnpj) {
+        editor.putString(KEY_API_AGENCIA_RAZAO_SOCIAL, valorSeguro(razaoSocial));
+        editor.putString(KEY_API_AGENCIA_NOME_FANTASIA, valorSeguro(nomeFantasia));
+        editor.putString(KEY_API_AGENCIA_USERNAME, valorSeguro(novoUsername).toLowerCase());
+        editor.putString(KEY_API_AGENCIA_CNPJ, valorSeguro(cnpj));
+        editor.putString(KEY_ACCOUNT_TYPE, ACCOUNT_TYPE_AGENCIA);
+        editor.apply();
+    }
+
+    public void salvarFotoAgencia(String fotoUri) {
+        String fotoSegura = valorSeguro(fotoUri);
+        String email = getEmailSessaoAtual();
+
+        if (!email.isEmpty()) {
+            editor.putString(KEY_LOCAL_AGENCIA_FOTO_PREFIX + email.toLowerCase(), fotoSegura);
+        }
+
+        editor.putString(KEY_API_AGENCIA_FOTO_URI, fotoSegura);
+        editor.putString(KEY_ACCOUNT_TYPE, ACCOUNT_TYPE_AGENCIA);
+        editor.apply();
+    }
+
+    public String getFotoAgencia() {
+        String email = getEmailSessaoAtual();
+
+        if (!email.isEmpty()) {
+            String fotoLocal = prefs.getString(KEY_LOCAL_AGENCIA_FOTO_PREFIX + email.toLowerCase(), "");
+            if (fotoLocal != null && !fotoLocal.trim().isEmpty()) {
+                return fotoLocal;
+            }
+        }
+
+        String fotoApi = prefs.getString(KEY_API_AGENCIA_FOTO_URI, "");
+        return fotoApi != null ? fotoApi : "";
     }
 
     public void entrarComGoogle(String nomeCompleto, String email, String fotoUri) {
@@ -355,6 +625,10 @@ public class SessionManager {
         }
 
         if (AUTH_MODE_LOCAL.equals(modo)) {
+            if (isContaAgencia()) {
+                return getAgenciaLogada() != null;
+            }
+
             return getUsuarioLogado() != null;
         }
 
@@ -395,13 +669,10 @@ public class SessionManager {
         editor.remove(KEY_AUTH_MODE);
         editor.remove(KEY_ACCOUNT_TYPE);
 
-        editor.remove(KEY_API_AGENCIA_NOME_FANTASIA);
-        editor.remove(KEY_API_AGENCIA_RAZAO_SOCIAL);
-        editor.remove(KEY_API_AGENCIA_CNPJ);
-        editor.remove(KEY_API_AGENCIA_USERNAME);
-
         limparCachePerfilApi();
-        editor.apply();
+        limparCachePerfilAgenciaApi();
+
+        editor.commit();
     }
 
     public Usuario getUsuarioLogado() {
@@ -802,5 +1073,65 @@ public class SessionManager {
             resultado |= a[i] ^ b[i];
         }
         return resultado == 0;
+    }
+
+    private List<Agencia> carregarAgencias() {
+        String json = prefs.getString(KEY_AGENCIAS, null);
+
+        if (json == null) {
+            return new ArrayList<>();
+        }
+
+        Type type = new TypeToken<List<Agencia>>() {}.getType();
+        List<Agencia> agencias = gson.fromJson(json, type);
+
+        if (agencias == null) {
+            return new ArrayList<>();
+        }
+
+        for (Agencia agencia : agencias) {
+            normalizarAgenciaLegada(agencia);
+        }
+
+        return agencias;
+    }
+
+    private void salvarAgencias(List<Agencia> agencias) {
+        editor.putString(KEY_AGENCIAS, gson.toJson(agencias));
+        editor.apply();
+    }
+
+    private void normalizarAgenciaLegada(Agencia agencia) {
+        if (agencia == null) {
+            return;
+        }
+
+        if (agencia.getRazaoSocial() == null) {
+            agencia.setRazaoSocial("");
+        }
+
+        if (agencia.getNomeFantasia() == null) {
+            agencia.setNomeFantasia("");
+        }
+
+        if (agencia.getCnpj() == null) {
+            agencia.setCnpj("");
+        }
+
+        if (agencia.getUsername() == null) {
+            agencia.setUsername("");
+        }
+
+        if (agencia.getEmail() == null) {
+            agencia.setEmail("");
+        }
+    }
+
+    private void limparCachePerfilAgenciaApi() {
+        editor.remove(KEY_API_AGENCIA_NOME_FANTASIA);
+        editor.remove(KEY_API_AGENCIA_RAZAO_SOCIAL);
+        editor.remove(KEY_API_AGENCIA_CNPJ);
+        editor.remove(KEY_API_AGENCIA_USERNAME);
+        editor.remove(KEY_API_AGENCIA_FOTO_URI);
     }
 }

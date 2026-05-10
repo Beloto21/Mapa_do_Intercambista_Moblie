@@ -16,6 +16,7 @@ public class PacoteIntercambio implements Serializable {
     private String duracao;
     private String agenciaNome;
     private String imagemNome;
+    private String imagemUri;
     private String precoFormatado;
     private String descricao;
     private float nota;
@@ -91,6 +92,7 @@ public class PacoteIntercambio implements Serializable {
         this.agenciaUsername = agenciaUsername;
         this.agenciaEmail = agenciaEmail;
         this.imagemNome = imagemNome;
+        this.imagemUri = "";
         this.precoFormatado = precoFormatado;
         this.descricao = descricao;
         this.ativo = ativo;
@@ -208,6 +210,10 @@ public class PacoteIntercambio implements Serializable {
         return imagemNome;
     }
 
+    public String getImagemUri() {
+        return imagemUri != null ? imagemUri : "";
+    }
+
     public String getPrecoFormatado() {
         return precoFormatado;
     }
@@ -268,12 +274,28 @@ public class PacoteIntercambio implements Serializable {
         this.imagemNome = imagemNome;
     }
 
+    public void setImagemUri(String imagemUri) {
+        this.imagemUri = imagemUri;
+    }
+
     public void setPrecoFormatado(String precoFormatado) {
         this.precoFormatado = precoFormatado;
     }
 
     public void setDescricao(String descricao) {
         this.descricao = descricao;
+    }
+
+    public void setAgenciaUsername(String agenciaUsername) {
+        this.agenciaUsername = agenciaUsername;
+    }
+
+    public void setAgenciaEmail(String agenciaEmail) {
+        this.agenciaEmail = agenciaEmail;
+    }
+
+    public void setAgenciaNome(String agenciaNome) {
+        this.agenciaNome = agenciaNome;
     }
 
     public void setAtivo(boolean ativo) {

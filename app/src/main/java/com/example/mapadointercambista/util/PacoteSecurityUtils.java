@@ -21,21 +21,15 @@ public class PacoteSecurityUtils {
 
         String pacoteUsername = normalizar(pacote.getAgenciaUsername());
         String pacoteEmail = normalizar(pacote.getAgenciaEmail());
-        String pacoteAgenciaNome = normalizar(pacote.getAgenciaNome());
 
         String usernameLogado = normalizar(sessionManager.getAgenciaUsername());
         String emailLogado = normalizar(sessionManager.getEmailUsuario());
-        String nomeLogado = normalizar(sessionManager.getAgenciaNomeFantasia());
-
-        if (!usernameLogado.isEmpty() && pacoteUsername.equals(usernameLogado)) {
-            return true;
-        }
 
         if (!emailLogado.isEmpty() && pacoteEmail.equals(emailLogado)) {
             return true;
         }
 
-        return !nomeLogado.isEmpty() && pacoteAgenciaNome.equals(nomeLogado);
+        return !usernameLogado.isEmpty() && pacoteUsername.equals(usernameLogado);
     }
 
     public static String normalizar(String valor) {

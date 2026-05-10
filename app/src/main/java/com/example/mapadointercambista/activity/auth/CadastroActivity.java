@@ -22,6 +22,7 @@ import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.network.ApiService;
 import com.example.mapadointercambista.util.EmailUtils;
 import com.example.mapadointercambista.util.FiltroSenha;
+import com.example.mapadointercambista.util.KeyboardUtils;
 import com.example.mapadointercambista.util.SenhaUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.button.MaterialButton;
@@ -102,8 +103,14 @@ public class CadastroActivity extends AppCompatActivity {
 
         scrollCadastro = findViewById(R.id.scrollCadastro);
 
-        configurarScrollCampoSenha(inputSenha, scrollCadastro);
-        configurarScrollCampoSenha(inputConfirmarSenha, scrollCadastro);
+        KeyboardUtils.aplicarAjusteTeclado(
+                this,
+                findViewById(R.id.scrollCadastro),
+                scrollCadastro
+        );
+
+        // configurarScrollCampoSenha(inputSenha, scrollCadastro);
+        // configurarScrollCampoSenha(inputConfirmarSenha, scrollCadastro);
         botaoGoogleCadastro = findViewById(R.id.botaoGoogleCadastro);
         credentialManager = CredentialManager.create(this);
 

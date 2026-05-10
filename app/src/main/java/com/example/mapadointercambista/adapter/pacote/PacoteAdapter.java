@@ -8,7 +8,6 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.RatingBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
@@ -18,6 +17,7 @@ import com.example.mapadointercambista.activity.pacotes.DetalhePacoteActivity;
 import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
 import com.example.mapadointercambista.util.AnimationUtils;
 import com.example.mapadointercambista.util.ImageUtils;
+import com.example.mapadointercambista.util.PacoteImageUtils;
 
 import java.util.List;
 import java.util.Locale;
@@ -90,8 +90,7 @@ public class PacoteAdapter extends RecyclerView.Adapter<PacoteAdapter.ViewHolder
                 pacote.getAvaliacoes()
         ));
 
-        int drawableId = ImageUtils.getDrawableId(context, pacote.getImagemNome());
-        holder.imagemPacote.setImageResource(drawableId != 0 ? drawableId : R.drawable.ic_world);
+        PacoteImageUtils.carregarImagemPacote(context, holder.imagemPacote, pacote);
 
         holder.itemView.setOnClickListener(v -> {
             Intent intent = new Intent(context, DetalhePacoteActivity.class);

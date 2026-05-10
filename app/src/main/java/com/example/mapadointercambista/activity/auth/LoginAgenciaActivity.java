@@ -22,6 +22,7 @@ import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.network.ApiService;
 import com.example.mapadointercambista.util.EmailUtils;
 import com.example.mapadointercambista.util.FiltroSenha;
+import com.example.mapadointercambista.util.KeyboardUtils;
 import com.example.mapadointercambista.util.SenhaUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.button.MaterialButton;
@@ -55,12 +56,18 @@ public class LoginAgenciaActivity extends AppCompatActivity {
         botaoEntrar = findViewById(R.id.botaoEntrarLoginAgencia);
         scrollLogin = findViewById(R.id.scrollLoginAgencia);
 
+        KeyboardUtils.aplicarAjusteTeclado(
+                this,
+                findViewById(R.id.scrollLoginAgencia),
+                scrollLogin
+        );
+
         inputSenha.setFilters(new InputFilter[]{
                 new InputFilter.LengthFilter(32),
                 new FiltroSenha()
         });
 
-        configurarScrollCampoSenha(inputSenha, scrollLogin);
+        // configurarScrollCampoSenha(inputSenha, scrollLogin);
 
         iconeOlho.setOnClickListener(v -> alternarVisibilidadeSenha());
 
@@ -147,8 +154,12 @@ public class LoginAgenciaActivity extends AppCompatActivity {
                     return;
                 }
 
-                inputSenha.setText("");
-                Toast.makeText(LoginAgenciaActivity.this, "E-mail ou senha inválidos", Toast.LENGTH_SHORT).show();
+                tentarLoginLocalAgencia(
+                        sessionManager,
+                        email,
+                        senha,
+                        "E-mail ou senha inválidos."
+                );
             }
 
             @Override
@@ -157,10 +168,35 @@ public class LoginAgenciaActivity extends AppCompatActivity {
                     setLoading(false);
                 }
 
-                inputSenha.setText("");
-                Toast.makeText(LoginAgenciaActivity.this, "Falha ao conectar. Tente novamente.", Toast.LENGTH_LONG).show();
+                tentarLoginLocalAgencia(
+                        sessionManager,
+                        email,
+                        senha,
+                        "Falha ao conectar. Verifique sua conexão ou tente novamente."
+                );
             }
         });
+    }
+
+    private void tentarLoginLocalAgencia(SessionManager sessionManager,
+                                         String email,
+                                         String senha,
+                                         String mensagemErro) {
+        if (sessionManager.fazerLoginAgenciaLocal(email, senha)) {
+            inputSenha.setText("");
+
+            Toast.makeText(
+                    LoginAgenciaActivity.this,
+                    "API indisponível. Login local da agência realizado.",
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            abrirContaAgencia();
+            return;
+        }
+
+        inputSenha.setText("");
+        Toast.makeText(LoginAgenciaActivity.this, mensagemErro, Toast.LENGTH_LONG).show();
     }
 
     private void abrirContaAgencia() {

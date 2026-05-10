@@ -10,6 +10,7 @@
     <include layout="@layout/menu_superior" />
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/scrollCriarPacoteAgencia"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:fillViewport="true"
@@ -60,7 +61,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:text="Cadastre uma nova oportunidade para intercambistas"
+                        android:text="Informe o local, valores e detalhes do programa oferecido pela sua agência"
                         style="@style/TextBodySecondary" />
                 </LinearLayout>
             </LinearLayout>
@@ -89,7 +90,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Preencha os dados que aparecerão para os intercambistas"
+                        android:text="Essas informações serão exibidas no catálogo de pacotes"
                         style="@style/TextBodySecondary" />
 
                     <TextView
@@ -120,15 +121,25 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
-                        android:text="Destino relacionado"
+                        android:text="País"
                         android:textColor="@color/text_primary"
                         android:textStyle="bold" />
 
-                    <Spinner
-                        android:id="@+id/spinnerDestinoPacote"
+                    <EditText
+                        android:id="@+id/inputPaisPacote"
                         android:layout_width="match_parent"
                         android:layout_height="54dp"
-                        android:layout_marginTop="8dp" />
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_input"
+                        android:hint="Ex: Inglaterra"
+                        android:inputType="textCapWords"
+                        android:maxLength="60"
+                        android:maxLines="1"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:textColor="@color/text_primary"
+                        android:textColorHint="@color/text_secondary"
+                        android:textSize="14sp" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -177,6 +188,89 @@
                         android:textColor="@color/text_primary"
                         android:textColorHint="@color/text_secondary"
                         android:textSize="14sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="Imagem do pacote"
+                        android:textColor="@color/text_primary"
+                        android:textStyle="bold" />
+
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="match_parent"
+                        android:layout_height="184dp"
+                        android:layout_marginTop="8dp"
+                        app:cardBackgroundColor="@color/background_secondary"
+                        app:cardCornerRadius="18dp"
+                        app:cardElevation="0dp">
+
+                        <FrameLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent">
+
+                            <ImageView
+                                android:id="@+id/imagemPreviewPacote"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:contentDescription="Imagem selecionada para o pacote"
+                                android:padding="46dp"
+                                android:scaleType="centerInside"
+                                android:src="@drawable/ic_world" />
+
+                            <View
+                                android:id="@+id/overlayPreviewPacote"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:background="@color/overlay_dark_soft"
+                                android:alpha="0"
+                                android:visibility="gone" />
+
+                            <TextView
+                                android:id="@+id/textoImagemPacotePlaceholder"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="bottom"
+                                android:gravity="center"
+                                android:lineSpacingExtra="2dp"
+                                android:paddingStart="28dp"
+                                android:paddingEnd="28dp"
+                                android:paddingBottom="22dp"
+                                android:text="Adicione uma foto do país, cidade, escola ou experiência do intercâmbio"
+                                android:textAlignment="center"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="13sp" />
+                        </FrameLayout>
+                    </androidx.cardview.widget.CardView>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/botaoSelecionarImagemPacote"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="10dp"
+                        android:text="Escolher foto do pacote"
+                        android:textAllCaps="false"
+                        android:textColor="@color/brand_blue"
+                        android:textStyle="bold"
+                        app:cornerRadius="14dp"
+                        app:strokeColor="@color/brand_blue"
+                        app:strokeWidth="1dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/botaoRemoverImagemPacote"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="8dp"
+                        android:text="Remover foto selecionada"
+                        android:textAllCaps="false"
+                        android:textColor="@color/red_dislike_active"
+                        android:textStyle="bold"
+                        android:visibility="gone"
+                        app:cornerRadius="14dp"
+                        app:strokeColor="@color/red_dislike"
+                        app:strokeWidth="1dp" />
 
                     <TextView
                         android:layout_width="match_parent"

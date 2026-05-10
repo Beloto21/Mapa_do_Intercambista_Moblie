@@ -539,6 +539,7 @@
                 android:layout_marginTop="16dp"
                 android:layout_marginBottom="30dp"
                 android:text="Ver destino relacionado"
+                android:visibility="gone"
                 android:textAllCaps="false"
                 android:textColor="@color/brand_blue"
                 android:textStyle="bold"

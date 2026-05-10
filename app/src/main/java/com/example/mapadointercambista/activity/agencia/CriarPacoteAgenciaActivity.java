@@ -1,33 +1,32 @@
 package com.example.mapadointercambista.activity.agencia;
 
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.ArrayAdapter;
 import android.widget.EditText;
-import android.widget.Spinner;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.bumptech.glide.Glide;
 import com.example.mapadointercambista.R;
-import com.example.mapadointercambista.model.destino.Destino;
-import com.example.mapadointercambista.model.destino.DestinoRepository;
-import com.example.mapadointercambista.model.destino.DestinoStorage;
 import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
 import com.example.mapadointercambista.model.pacote.PacoteStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.util.AnimationUtils;
 import com.example.mapadointercambista.util.InputSecurityUtils;
+import com.example.mapadointercambista.util.KeyboardUtils;
 import com.example.mapadointercambista.util.PacoteSecurityUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
-
-import java.util.ArrayList;
-import java.util.List;
 
 public class CriarPacoteAgenciaActivity extends AppCompatActivity {
     public static final String EXTRA_MODO_EDICAO = "modo_edicao";
@@ -35,6 +34,7 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
     private SessionManager sessionManager;
     private PacoteStorage pacoteStorage;
     private EditText inputTituloPacote;
+    private EditText inputPaisPacote;
     private EditText inputCidadePacote;
     private EditText inputIdiomaPacote;
     private EditText inputTipoProgramaPacote;
@@ -42,14 +42,20 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
     private EditText inputPrecoPacote;
     private EditText inputDescricaoPacote;
 
-    private Spinner spinnerDestinoPacote;
     private TextView textoTituloCriarPacote;
     private MaterialButton botaoSalvarPacote;
     private View botaoVoltarCriarPacote;
     private boolean modoEdicao = false;
     private String pacoteIdEdicao = "";
     private PacoteIntercambio pacoteEmEdicao;
-    private final List<Destino> destinosDisponiveis = new ArrayList<>();
+    private ImageView imagemPreviewPacote;
+    private View overlayPreviewPacote;
+    private TextView textoImagemPacotePlaceholder;
+    private MaterialButton botaoSelecionarImagemPacote;
+    private MaterialButton botaoRemoverImagemPacote;
+
+    private String imagemPacoteUri = "";
+    private ActivityResultLauncher<Intent> launcherImagemPacote;
     private boolean salvandoPacote = false;
 
     @Override
@@ -66,9 +72,16 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
         }
 
         aplicarModoImersivo();
+        configurarLauncherImagemPacote();
         inicializarViews();
+
+        KeyboardUtils.aplicarAjusteTeclado(
+                this,
+                findViewById(R.id.main),
+                findViewById(R.id.scrollCriarPacoteAgencia)
+        );
+
         carregarModoEdicao();
-        configurarSpinnerDestinos();
         configurarAcoes();
         aplicarMicrointeracoes();
 
@@ -117,10 +130,42 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
         inputPrecoPacote = findViewById(R.id.inputPrecoPacote);
         inputDescricaoPacote = findViewById(R.id.inputDescricaoPacote);
         textoTituloCriarPacote = findViewById(R.id.textoTituloCriarPacote);
-        spinnerDestinoPacote = findViewById(R.id.spinnerDestinoPacote);
+        inputPaisPacote = findViewById(R.id.inputPaisPacote);
+        imagemPreviewPacote = findViewById(R.id.imagemPreviewPacote);
+        overlayPreviewPacote = findViewById(R.id.overlayPreviewPacote);
+        textoImagemPacotePlaceholder = findViewById(R.id.textoImagemPacotePlaceholder);
+        botaoSelecionarImagemPacote = findViewById(R.id.botaoSelecionarImagemPacote);
+        botaoRemoverImagemPacote = findViewById(R.id.botaoRemoverImagemPacote);
 
         botaoSalvarPacote = findViewById(R.id.botaoSalvarPacote);
         botaoVoltarCriarPacote = findViewById(R.id.botaoVoltarCriarPacote);
+    }
+
+    private void configurarLauncherImagemPacote() {
+        launcherImagemPacote = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() != RESULT_OK || result.getData() == null) {
+                        return;
+                    }
+
+                    Uri uriSelecionada = result.getData().getData();
+
+                    if (uriSelecionada == null) {
+                        Toast.makeText(this, "Não foi possível selecionar a imagem.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    try {
+                        final int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION;
+                        getContentResolver().takePersistableUriPermission(uriSelecionada, flags);
+                    } catch (SecurityException ignored) {
+                    }
+
+                    imagemPacoteUri = uriSelecionada.toString();
+                    atualizarPreviewImagemPacote();
+                }
+        );
     }
 
     private void carregarModoEdicao() {
@@ -146,71 +191,12 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
 
         botaoSalvarPacote.setText("Salvar alterações");
         textoTituloCriarPacote.setText("Editar pacote");
-    }
-
-    private boolean pacotePertenceAgenciaLogada(PacoteIntercambio pacote) {
-        if (pacote == null) {
-            return false;
-        }
-
-        String pacoteUsername = normalizar(pacote.getAgenciaUsername());
-        String pacoteEmail = normalizar(pacote.getAgenciaEmail());
-        String pacoteAgenciaNome = normalizar(pacote.getAgenciaNome());
-
-        String usernameLogado = normalizar(sessionManager.getAgenciaUsername());
-        String emailLogado = normalizar(sessionManager.getEmailUsuario());
-        String nomeLogado = normalizar(sessionManager.getAgenciaNomeFantasia());
-
-        if (!usernameLogado.isEmpty() && pacoteUsername.equals(usernameLogado)) {
-            return true;
-        }
-
-        if (!emailLogado.isEmpty() && pacoteEmail.equals(emailLogado)) {
-            return true;
-        }
-
-        return !nomeLogado.isEmpty() && pacoteAgenciaNome.equals(nomeLogado);
-    }
-
-    private String normalizar(String valor) {
-        return valor == null ? "" : valor.trim().toLowerCase();
-    }
-
-    private void configurarSpinnerDestinos() {
-        DestinoStorage destinoStorage = new DestinoStorage(this);
-        List<Destino> destinos = destinoStorage.carregarDestinos();
-
-        if (destinos == null || destinos.isEmpty()) {
-            destinos = DestinoRepository.getDestinos();
-            destinoStorage.salvarDestinos(destinos);
-        }
-
-        destinosDisponiveis.clear();
-        destinosDisponiveis.addAll(destinos);
-
-        List<String> nomesDestinos = new ArrayList<>();
-
-        for (Destino destino : destinosDisponiveis) {
-            if (destino != null && destino.getNome() != null) {
-                nomesDestinos.add(destino.getNome());
-            }
-        }
-
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                this,
-                android.R.layout.simple_spinner_dropdown_item,
-                nomesDestinos
-        );
-
-        spinnerDestinoPacote.setAdapter(adapter);
-
-        if (modoEdicao && pacoteEmEdicao != null) {
-            preencherCamposEdicao();
-        }
+        preencherCamposEdicao();
     }
 
     private void preencherCamposEdicao() {
         inputTituloPacote.setText(pacoteEmEdicao.getTitulo());
+        inputPaisPacote.setText(pacoteEmEdicao.getPais());
         inputCidadePacote.setText(pacoteEmEdicao.getCidade());
         inputIdiomaPacote.setText(pacoteEmEdicao.getIdioma());
         inputTipoProgramaPacote.setText(pacoteEmEdicao.getTipoPrograma());
@@ -218,22 +204,8 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
         inputPrecoPacote.setText(pacoteEmEdicao.getPrecoFormatado());
         inputDescricaoPacote.setText(pacoteEmEdicao.getDescricao());
 
-        String destinoId = pacoteEmEdicao.getDestinoId();
-
-        if (destinoId == null || destinoId.trim().isEmpty()) {
-            return;
-        }
-
-        for (int i = 0; i < destinosDisponiveis.size(); i++) {
-            Destino destino = destinosDisponiveis.get(i);
-
-            if (destino != null
-                    && destino.getId() != null
-                    && destino.getId().equalsIgnoreCase(destinoId)) {
-                spinnerDestinoPacote.setSelection(i);
-                break;
-            }
-        }
+        imagemPacoteUri = pacoteEmEdicao.getImagemUri();
+        atualizarPreviewImagemPacote();
     }
 
     private void configurarAcoes() {
@@ -241,6 +213,17 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
             AnimationUtils.playBounce(v);
             finish();
             TransitionHelper.slideBack(this);
+        });
+
+        botaoSelecionarImagemPacote.setOnClickListener(v -> {
+            AnimationUtils.playBounce(v);
+            selecionarImagemPacote();
+        });
+
+        botaoRemoverImagemPacote.setOnClickListener(v -> {
+            AnimationUtils.playBounce(v);
+            imagemPacoteUri = "";
+            atualizarPreviewImagemPacote();
         });
 
         botaoSalvarPacote.setOnClickListener(v -> {
@@ -252,6 +235,52 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
     private void aplicarMicrointeracoes() {
         AnimationUtils.applyPressAnimation(botaoVoltarCriarPacote);
         AnimationUtils.applyPressAnimation(botaoSalvarPacote);
+        AnimationUtils.applyPressAnimation(botaoSelecionarImagemPacote);
+        AnimationUtils.applyPressAnimation(botaoRemoverImagemPacote);
+    }
+
+    private void selecionarImagemPacote() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.setType("image/*");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        launcherImagemPacote.launch(intent);
+    }
+
+    private void atualizarPreviewImagemPacote() {
+        boolean temImagem = imagemPacoteUri != null && !imagemPacoteUri.trim().isEmpty();
+
+        textoImagemPacotePlaceholder.setVisibility(temImagem ? View.GONE : View.VISIBLE);
+        botaoRemoverImagemPacote.setVisibility(temImagem ? View.VISIBLE : View.GONE);
+
+        if (overlayPreviewPacote != null) {
+            overlayPreviewPacote.setVisibility(temImagem ? View.VISIBLE : View.GONE);
+            overlayPreviewPacote.setAlpha(temImagem ? 0.08f : 0f);
+        }
+
+        if (temImagem) {
+            imagemPreviewPacote.setAlpha(1f);
+            imagemPreviewPacote.setPadding(0, 0, 0, 0);
+            imagemPreviewPacote.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            imagemPreviewPacote.setColorFilter(null);
+            imagemPreviewPacote.setImageTintList(null);
+
+            Glide.with(this)
+                    .load(Uri.parse(imagemPacoteUri))
+                    .centerCrop()
+                    .placeholder(R.drawable.ic_world)
+                    .error(R.drawable.ic_world)
+                    .into(imagemPreviewPacote);
+        } else {
+            Glide.with(this).clear(imagemPreviewPacote);
+
+            imagemPreviewPacote.setAlpha(0.32f);
+            imagemPreviewPacote.setPadding(dpToPx(46), dpToPx(46), dpToPx(46), dpToPx(46));
+            imagemPreviewPacote.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            imagemPreviewPacote.setImageResource(R.drawable.ic_world);
+            imagemPreviewPacote.setColorFilter(getColor(R.color.brand_blue));
+        }
     }
 
     private void salvarPacote() {
@@ -259,14 +288,8 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
             return;
         }
 
-        Destino destinoSelecionado = obterDestinoSelecionado();
-
-        if (destinoSelecionado == null) {
-            Toast.makeText(this, "Selecione um destino válido.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
         String titulo = sanitizar(inputTituloPacote.getText().toString());
+        String pais = sanitizar(inputPaisPacote.getText().toString());
         String cidade = sanitizar(inputCidadePacote.getText().toString());
         String idioma = sanitizar(inputIdiomaPacote.getText().toString());
         String tipoPrograma = sanitizar(inputTipoProgramaPacote.getText().toString());
@@ -277,6 +300,12 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
         if (titulo.length() < 3) {
             inputTituloPacote.setError("Digite um título válido");
             inputTituloPacote.requestFocus();
+            return;
+        }
+
+        if (pais.length() < 2) {
+            inputPaisPacote.setError("Digite um país válido");
+            inputPaisPacote.requestFocus();
             return;
         }
 
@@ -316,7 +345,7 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
             return;
         }
 
-        if (conteudoSuspeito(titulo, cidade, idioma, tipoPrograma, duracao, preco, descricao)) {
+        if (conteudoSuspeito(titulo, pais, cidade, idioma, tipoPrograma, duracao, preco, descricao)) {
             Toast.makeText(this, "Conteúdo inválido detectado.", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -336,13 +365,13 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
 
         if (modoEdicao && pacoteEmEdicao != null) {
             pacoteEmEdicao.setTitulo(titulo);
-            pacoteEmEdicao.setPais(destinoSelecionado.getPais());
+            pacoteEmEdicao.setPais(pais);
             pacoteEmEdicao.setCidade(cidade);
-            pacoteEmEdicao.setDestinoId(destinoSelecionado.getId());
+            pacoteEmEdicao.setDestinoId("");
             pacoteEmEdicao.setIdioma(idioma);
             pacoteEmEdicao.setTipoPrograma(tipoPrograma);
             pacoteEmEdicao.setDuracao(duracao);
-            pacoteEmEdicao.setImagemNome(destinoSelecionado.getImagemNome());
+            pacoteEmEdicao.setImagemUri(imagemPacoteUri);
             pacoteEmEdicao.setPrecoFormatado(formatarPreco(preco));
             pacoteEmEdicao.setDescricao(descricao);
 
@@ -351,22 +380,24 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
             pacoteParaSalvar = new PacoteIntercambio(
                     pacoteStorage.gerarNovoIdPacote(),
                     titulo,
-                    destinoSelecionado.getPais(),
+                    pais,
                     cidade,
-                    destinoSelecionado.getId(),
+                    "",
                     idioma,
                     tipoPrograma,
                     duracao,
                     nomeFantasia,
                     usernameAgencia,
                     emailAgencia,
-                    destinoSelecionado.getImagemNome(),
+                    "",
                     formatarPreco(preco),
                     descricao,
                     0f,
                     0,
                     true
             );
+
+            pacoteParaSalvar.setImagemUri(imagemPacoteUri);
         }
 
         boolean sucesso = modoEdicao
@@ -394,15 +425,7 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
         TransitionHelper.slideBack(this);
     }
 
-    private Destino obterDestinoSelecionado() {
-        int posicao = spinnerDestinoPacote.getSelectedItemPosition();
 
-        if (posicao < 0 || posicao >= destinosDisponiveis.size()) {
-            return null;
-        }
-
-        return destinosDisponiveis.get(posicao);
-    }
 
     private boolean conteudoSuspeito(String... valores) {
         for (String valor : valores) {
@@ -443,17 +466,18 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
         inputDuracaoPacote.setEnabled(!loading);
         inputPrecoPacote.setEnabled(!loading);
         inputDescricaoPacote.setEnabled(!loading);
-        spinnerDestinoPacote.setEnabled(!loading);
+        inputPaisPacote.setEnabled(!loading);
+        botaoSelecionarImagemPacote.setEnabled(!loading);
+        botaoRemoverImagemPacote.setEnabled(!loading);
+    }
+
+    private int dpToPx(int dp) {
+        return Math.round(dp * getResources().getDisplayMetrics().density);
     }
 
     private void aplicarModoImersivo() {
         getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                        | View.SYSTEM_UI_FLAG_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         );
     }
 }

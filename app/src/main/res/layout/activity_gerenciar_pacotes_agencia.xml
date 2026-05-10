@@ -214,7 +214,7 @@
                 android:paddingStart="10dp"
                 android:paddingTop="6dp"
                 android:paddingEnd="10dp"
-                android:paddingBottom="120dp" />
+                android:paddingBottom="190dp"/>
 
             <LinearLayout
                 android:id="@+id/containerVazioPacotesAgencia"
@@ -264,7 +264,7 @@
         android:layout_gravity="bottom"
         android:layout_marginStart="16dp"
         android:layout_marginEnd="16dp"
-        android:layout_marginBottom="88dp"
+        android:layout_marginBottom="126dp"
         android:text="＋ Criar novo pacote"
         android:textAllCaps="false"
         android:textColor="@color/text_on_primary"
@@ -273,6 +273,10 @@
         app:backgroundTint="@color/brand_blue"
         app:cornerRadius="14dp" />
 
-    <include layout="@layout/menu_inferior" />
+    <include
+        layout="@layout/menu_inferior"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

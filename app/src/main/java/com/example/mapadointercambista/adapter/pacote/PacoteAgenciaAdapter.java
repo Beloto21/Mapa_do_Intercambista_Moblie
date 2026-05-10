@@ -15,7 +15,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
 import com.example.mapadointercambista.util.AnimationUtils;
-import com.example.mapadointercambista.util.ImageUtils;
+import com.example.mapadointercambista.util.PacoteImageUtils;
 
 import java.util.List;
 
@@ -23,8 +23,11 @@ public class PacoteAgenciaAdapter extends RecyclerView.Adapter<PacoteAgenciaAdap
 
     public interface OnPacoteAgenciaClickListener {
         void onAbrirDetalhe(PacoteIntercambio pacote);
+
         void onEditar(PacoteIntercambio pacote);
+
         void onAlterarStatus(PacoteIntercambio pacote);
+
         void onExcluir(PacoteIntercambio pacote);
     }
 
@@ -65,8 +68,18 @@ public class PacoteAgenciaAdapter extends RecyclerView.Adapter<PacoteAgenciaAdap
 
     @Override
     public long getItemId(int position) {
-        String id = lista.get(position).getId();
-        return id != null ? id.hashCode() : position;
+        if (lista == null || position < 0 || position >= lista.size()) {
+            return RecyclerView.NO_ID;
+        }
+
+        PacoteIntercambio pacote = lista.get(position);
+
+        if (pacote == null) {
+            return RecyclerView.NO_ID;
+        }
+
+        String id = pacote.getId();
+        return id != null && !id.trim().isEmpty() ? id.hashCode() : position;
     }
 
     @NonNull
@@ -79,18 +92,29 @@ public class PacoteAgenciaAdapter extends RecyclerView.Adapter<PacoteAgenciaAdap
 
     @Override
     public void onBindViewHolder(@NonNull PacoteAgenciaAdapter.ViewHolder holder, int position) {
+        if (lista == null || position < 0 || position >= lista.size()) {
+            return;
+        }
+
         PacoteIntercambio pacote = lista.get(position);
+
+        if (pacote == null) {
+            configurarCardIndisponivel(holder);
+            return;
+        }
 
         holder.textoTituloPacoteAgencia.setText(textoSeguro(pacote.getTitulo(), "Pacote"));
         holder.textoDuracaoPacoteAgencia.setText(textoSeguro(pacote.getDuracao(), "Duração não informada"));
         holder.textoLocalPacoteAgencia.setText(montarLocal(pacote));
         holder.textoPrecoPacoteAgencia.setText(textoSeguro(pacote.getPrecoFormatado(), "Preço sob consulta"));
 
-        holder.textoStatusPacoteAgencia.setText(pacote.isAtivo() ? "Ativo" : "Inativo");
-        holder.textoStatusPacoteAgencia.setAlpha(pacote.isAtivo() ? 1f : 0.65f);
+        boolean ativo = pacote.isAtivo();
 
-        int drawableId = ImageUtils.getDrawableId(context, pacote.getImagemNome());
-        holder.imagemPacoteAgencia.setImageResource(drawableId != 0 ? drawableId : R.drawable.ic_world);
+        holder.textoStatusPacoteAgencia.setText(ativo ? "Ativo" : "Inativo");
+        holder.textoStatusPacoteAgencia.setAlpha(ativo ? 1f : 0.75f);
+        holder.itemView.setAlpha(ativo ? 1f : 0.82f);
+
+        PacoteImageUtils.carregarImagemPacote(context, holder.imagemPacoteAgencia, pacote);
 
         holder.itemView.setOnClickListener(v -> {
             if (listener != null) {
@@ -101,7 +125,23 @@ public class PacoteAgenciaAdapter extends RecyclerView.Adapter<PacoteAgenciaAdap
         holder.botaoMenuPacoteAgencia.setOnClickListener(v -> abrirMenu(holder, pacote));
     }
 
+    private void configurarCardIndisponivel(@NonNull ViewHolder holder) {
+        holder.textoTituloPacoteAgencia.setText("Pacote indisponível");
+        holder.textoDuracaoPacoteAgencia.setText("Duração não informada");
+        holder.textoLocalPacoteAgencia.setText("Destino internacional");
+        holder.textoPrecoPacoteAgencia.setText("Preço sob consulta");
+        holder.textoStatusPacoteAgencia.setText("Erro");
+        holder.itemView.setAlpha(0.65f);
+        holder.imagemPacoteAgencia.setImageResource(R.drawable.ic_world);
+        holder.itemView.setOnClickListener(null);
+        holder.botaoMenuPacoteAgencia.setOnClickListener(null);
+    }
+
     private void abrirMenu(@NonNull ViewHolder holder, PacoteIntercambio pacote) {
+        if (pacote == null) {
+            return;
+        }
+
         PopupMenu popupMenu = new PopupMenu(context, holder.botaoMenuPacoteAgencia);
         MenuInflater inflater = popupMenu.getMenuInflater();
         inflater.inflate(R.menu.menu_pacote_agencia, popupMenu.getMenu());
@@ -138,6 +178,10 @@ public class PacoteAgenciaAdapter extends RecyclerView.Adapter<PacoteAgenciaAdap
     }
 
     private String montarLocal(PacoteIntercambio pacote) {
+        if (pacote == null) {
+            return "Destino internacional";
+        }
+
         String cidade = textoSeguro(pacote.getCidade(), "");
         String pais = textoSeguro(pacote.getPais(), "");
 

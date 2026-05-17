@@ -16,17 +16,35 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.bumptech.glide.Glide;
 import com.example.mapadointercambista.R;
+import com.example.mapadointercambista.dto.request.CreateDestinoRequestDto;
+import com.example.mapadointercambista.dto.response.DestinoResponseDto;
 import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
 import com.example.mapadointercambista.model.pacote.PacoteStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
+import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.util.AnimationUtils;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.KeyboardUtils;
+import com.example.mapadointercambista.util.PacoteApiMapper;
 import com.example.mapadointercambista.util.PacoteSecurityUtils;
+import com.example.mapadointercambista.util.PaisApiUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.math.BigDecimal;
+
+import okhttp3.MediaType;
+import okhttp3.MultipartBody;
+import okhttp3.RequestBody;
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class CriarPacoteAgenciaActivity extends AppCompatActivity {
     public static final String EXTRA_MODO_EDICAO = "modo_edicao";
@@ -350,82 +368,394 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
             return;
         }
 
+        if (!modoEdicao && (imagemPacoteUri == null || imagemPacoteUri.trim().isEmpty())) {
+            Toast.makeText(this, "Escolha uma imagem para o pacote.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        BigDecimal precoApi = extrairPrecoBigDecimal(preco);
+
+        if (precoApi == null || precoApi.compareTo(BigDecimal.ZERO) <= 0) {
+            inputPrecoPacote.setError("Digite um preço válido. Ex: 12500 ou R$ 12.500");
+            inputPrecoPacote.requestFocus();
+            return;
+        }
+
+        String idPais = PaisApiUtils.obterIdPais(pais);
+
+        DuracaoPacote duracaoApi = extrairDuracaoPacote(duracao);
+
+        if (duracaoApi == null) {
+            inputDuracaoPacote.setError("Digite uma duração válida. Ex: 8 semanas, 6 meses ou 1 ano");
+            inputDuracaoPacote.requestFocus();
+            return;
+        }
+
+        if (idPais.isEmpty()) {
+            inputPaisPacote.setError("País não reconhecido pela API. Ex: Canadá, Reino Unido, Irlanda, Japão");
+            inputPaisPacote.requestFocus();
+            return;
+        }
+
+        if (modoEdicao && pacoteEmEdicao != null) {
+            salvarEdicaoLocalTemporaria(titulo, pais, cidade, idioma, tipoPrograma, duracao, preco, descricao);
+            return;
+        }
+
+        criarPacoteNaApi(
+                titulo,
+                pais,
+                cidade,
+                idioma,
+                tipoPrograma,
+                duracao,
+                preco,
+                descricao,
+                idPais,
+                precoApi,
+                duracaoApi
+        );
+    }
+
+    private void criarPacoteNaApi(String titulo,
+                                  String pais,
+                                  String cidade,
+                                  String idioma,
+                                  String tipoPrograma,
+                                  String duracao,
+                                  String preco,
+                                  String descricao,
+                                  String idPais,
+                                  BigDecimal precoApi,
+                                  DuracaoPacote duracaoApi) {
+        String usernameAgencia = sessionManager.getAgenciaUsername();
+
+        if (usernameAgencia == null || usernameAgencia.trim().isEmpty()) {
+            Toast.makeText(this, "Não foi possível identificar o username da agência.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        File arquivoTemporario;
+
+        try {
+            arquivoTemporario = criarArquivoTemporarioImagem(Uri.parse(imagemPacoteUri));
+        } catch (IOException e) {
+            Toast.makeText(this, "Não foi possível preparar a imagem do pacote.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        if (arquivoTemporario == null || !arquivoTemporario.exists()) {
+            Toast.makeText(this, "Imagem inválida.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
         salvandoPacote = true;
         setLoading(true);
 
-        String nomeFantasia = sessionManager.getAgenciaNomeFantasia();
-        String usernameAgencia = sessionManager.getAgenciaUsername();
-        String emailAgencia = sessionManager.getEmailUsuario();
+        String mimeType = obterMimeType(Uri.parse(imagemPacoteUri));
+        RequestBody requestImagem = RequestBody.create(MediaType.parse(mimeType), arquivoTemporario);
 
-        if (nomeFantasia == null || nomeFantasia.trim().isEmpty()) {
-            nomeFantasia = "Agência";
+        MultipartBody.Part imagemPart = MultipartBody.Part.createFormData(
+                "image",
+                arquivoTemporario.getName(),
+                requestImagem
+        );
+
+        ApiClient.getApiService(this).criarPacote(
+                criarTexto(usernameAgencia.trim().toLowerCase()),
+                criarTexto(duracaoApi.tipoDuracao),
+                criarTexto(tipoPrograma),
+                criarTexto(idPais),
+                criarTexto(String.valueOf(duracaoApi.quantidade)),
+                criarTexto(precoApi.toPlainString()),
+                criarTexto(cidade),
+                criarTexto(titulo),
+                criarTexto(descricao),
+                imagemPart
+        ).enqueue(new Callback<DestinoResponseDto>() {
+            @Override
+            public void onResponse(Call<DestinoResponseDto> call, Response<DestinoResponseDto> response) {
+                setLoading(false);
+                salvandoPacote = false;
+                apagarArquivoTemporario(arquivoTemporario);
+
+                if (!response.isSuccessful() || response.body() == null) {
+                    Toast.makeText(
+                            CriarPacoteAgenciaActivity.this,
+                            "Não foi possível criar o pacote na API. Verifique os dados e tente novamente.",
+                            Toast.LENGTH_LONG
+                    ).show();
+                    return;
+                }
+
+                PacoteIntercambio pacoteCriado = PacoteApiMapper.mapear(response.body());
+
+                if (pacoteCriado != null) {
+                    pacoteCriado.setTitulo(titulo);
+                    pacoteCriado.setPais(pais);
+                    pacoteCriado.setCidade(cidade);
+                    pacoteCriado.setIdioma(idioma);
+                    pacoteCriado.setTipoPrograma(tipoPrograma);
+                    pacoteCriado.setDuracao(duracao);
+                    pacoteCriado.setPrecoFormatado(formatarPreco(preco));
+                    pacoteCriado.setDescricao(descricao);
+                    pacoteCriado.setAgenciaNome(sessionManager.getAgenciaNomeFantasia());
+                    pacoteCriado.setAgenciaUsername(usernameAgencia);
+                    pacoteCriado.setAgenciaEmail(sessionManager.getEmailUsuario());
+                    pacoteCriado.setAtivo(true);
+
+                    if (pacoteCriado.getImagemUri() == null || pacoteCriado.getImagemUri().trim().isEmpty()) {
+                        pacoteCriado.setImagemUri(imagemPacoteUri);
+                    }
+
+                    pacoteStorage.adicionarPacote(pacoteCriado);
+                }
+
+                Toast.makeText(
+                        CriarPacoteAgenciaActivity.this,
+                        "Pacote criado com sucesso na API!",
+                        Toast.LENGTH_SHORT
+                ).show();
+
+                finish();
+                TransitionHelper.slideBack(CriarPacoteAgenciaActivity.this);
+            }
+
+            @Override
+            public void onFailure(Call<DestinoResponseDto> call, Throwable t) {
+                setLoading(false);
+                salvandoPacote = false;
+                apagarArquivoTemporario(arquivoTemporario);
+
+                Toast.makeText(
+                        CriarPacoteAgenciaActivity.this,
+                        "Falha ao conectar com a API. Verifique sua internet e tente novamente.",
+                        Toast.LENGTH_LONG
+                ).show();
+            }
+        });
+    }
+
+    private RequestBody criarTexto(String valor) {
+        String seguro = valor != null ? valor : "";
+        return RequestBody.create(MediaType.parse("text/plain"), seguro);
+    }
+
+    private File criarArquivoTemporarioImagem(Uri uri) throws IOException {
+        String mimeType = obterMimeType(uri);
+        String extensao = extensaoPorMime(mimeType);
+
+        File arquivo = new File(
+                getCacheDir(),
+                "pacote_upload_" + System.currentTimeMillis() + extensao
+        );
+
+        try (InputStream inputStream = getContentResolver().openInputStream(uri);
+             FileOutputStream outputStream = new FileOutputStream(arquivo)) {
+
+            if (inputStream == null) {
+                throw new IOException("InputStream nulo");
+            }
+
+            byte[] buffer = new byte[8192];
+            int bytesLidos;
+
+            while ((bytesLidos = inputStream.read(buffer)) != -1) {
+                outputStream.write(buffer, 0, bytesLidos);
+            }
         }
 
-        PacoteIntercambio pacoteParaSalvar;
+        long tamanhoMaximo = 5L * 1024L * 1024L;
 
-        if (modoEdicao && pacoteEmEdicao != null) {
-            pacoteEmEdicao.setTitulo(titulo);
-            pacoteEmEdicao.setPais(pais);
-            pacoteEmEdicao.setCidade(cidade);
-            pacoteEmEdicao.setDestinoId("");
-            pacoteEmEdicao.setIdioma(idioma);
-            pacoteEmEdicao.setTipoPrograma(tipoPrograma);
-            pacoteEmEdicao.setDuracao(duracao);
-            pacoteEmEdicao.setImagemUri(imagemPacoteUri);
-            pacoteEmEdicao.setPrecoFormatado(formatarPreco(preco));
-            pacoteEmEdicao.setDescricao(descricao);
+        if (arquivo.length() > tamanhoMaximo) {
+            apagarArquivoTemporario(arquivo);
+            throw new IOException("Imagem muito grande");
+        }
 
-            pacoteParaSalvar = pacoteEmEdicao;
+        return arquivo;
+    }
+
+    private String obterMimeType(Uri uri) {
+        String mimeType = getContentResolver().getType(uri);
+
+        if (mimeType == null || mimeType.trim().isEmpty()) {
+            return "image/jpeg";
+        }
+
+        if (!mimeType.startsWith("image/")) {
+            return "image/jpeg";
+        }
+
+        return mimeType;
+    }
+
+    private String extensaoPorMime(String mimeType) {
+        if ("image/png".equalsIgnoreCase(mimeType)) {
+            return ".png";
+        }
+
+        if ("image/webp".equalsIgnoreCase(mimeType)) {
+            return ".webp";
+        }
+
+        return ".jpg";
+    }
+
+    private void apagarArquivoTemporario(File arquivo) {
+        try {
+            if (arquivo != null && arquivo.exists()) {
+                arquivo.delete();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private DuracaoPacote extrairDuracaoPacote(String textoDuracao) {
+        if (textoDuracao == null) {
+            return null;
+        }
+
+        String texto = textoDuracao.trim().toLowerCase();
+
+        if (texto.isEmpty()) {
+            return null;
+        }
+
+        String apenasNumero = texto.replaceAll("[^0-9]", "");
+
+        if (apenasNumero.isEmpty()) {
+            return null;
+        }
+
+        int quantidade;
+
+        try {
+            quantidade = Integer.parseInt(apenasNumero);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+
+        if (quantidade <= 0 || quantidade > 120) {
+            return null;
+        }
+
+        String tipo;
+
+        if (texto.contains("ano")) {
+            tipo = quantidade == 1 ? "ano" : "anos";
+        } else if (texto.contains("mês") || texto.contains("mes")) {
+            tipo = quantidade == 1 ? "mês" : "meses";
+        } else if (texto.contains("dia")) {
+            tipo = quantidade == 1 ? "dia" : "dias";
         } else {
-            pacoteParaSalvar = new PacoteIntercambio(
-                    pacoteStorage.gerarNovoIdPacote(),
-                    titulo,
-                    pais,
-                    cidade,
-                    "",
-                    idioma,
-                    tipoPrograma,
-                    duracao,
-                    nomeFantasia,
-                    usernameAgencia,
-                    emailAgencia,
-                    "",
-                    formatarPreco(preco),
-                    descricao,
-                    0f,
-                    0,
-                    true
-            );
-
-            pacoteParaSalvar.setImagemUri(imagemPacoteUri);
+            tipo = quantidade == 1 ? "semana" : "semanas";
         }
 
-        boolean sucesso = modoEdicao
-                ? pacoteStorage.atualizarPacote(pacoteParaSalvar)
-                : pacoteStorage.adicionarPacote(pacoteParaSalvar);
+        return new DuracaoPacote(quantidade, tipo);
+    }
+
+    private static class DuracaoPacote {
+        final int quantidade;
+        final String tipoDuracao;
+
+        DuracaoPacote(int quantidade, String tipoDuracao) {
+            this.quantidade = quantidade;
+            this.tipoDuracao = tipoDuracao;
+        }
+    }
+
+    private void salvarEdicaoLocalTemporaria(String titulo,
+                                             String pais,
+                                             String cidade,
+                                             String idioma,
+                                             String tipoPrograma,
+                                             String duracao,
+                                             String preco,
+                                             String descricao) {
+        salvandoPacote = true;
+        setLoading(true);
+
+        pacoteEmEdicao.setTitulo(titulo);
+        pacoteEmEdicao.setPais(pais);
+        pacoteEmEdicao.setCidade(cidade);
+        pacoteEmEdicao.setDestinoId("");
+        pacoteEmEdicao.setIdioma(idioma);
+        pacoteEmEdicao.setTipoPrograma(tipoPrograma);
+        pacoteEmEdicao.setDuracao(duracao);
+        pacoteEmEdicao.setImagemUri(imagemPacoteUri);
+        pacoteEmEdicao.setPrecoFormatado(formatarPreco(preco));
+        pacoteEmEdicao.setDescricao(descricao);
+
+        boolean sucesso = pacoteStorage.atualizarPacote(pacoteEmEdicao);
 
         setLoading(false);
         salvandoPacote = false;
 
         if (!sucesso) {
-            Toast.makeText(
-                    this,
-                    modoEdicao ? "Não foi possível atualizar o pacote." : "Não foi possível criar o pacote.",
-                    Toast.LENGTH_SHORT
-            ).show();
+            Toast.makeText(this, "Não foi possível atualizar o pacote.", Toast.LENGTH_SHORT).show();
             return;
         }
 
         Toast.makeText(
                 this,
-                modoEdicao ? "Pacote atualizado com sucesso!" : "Pacote criado com sucesso!",
-                Toast.LENGTH_SHORT
+                "Alterações salvas localmente. A API ainda não possui edição de pacote.",
+                Toast.LENGTH_LONG
         ).show();
+
         finish();
         TransitionHelper.slideBack(this);
     }
 
+    private String montarDescricaoApi(String descricao,
+                                      String idioma,
+                                      String tipoPrograma,
+                                      String duracao) {
+        StringBuilder builder = new StringBuilder();
 
+        builder.append(descricao.trim());
+
+        builder.append("\n\n");
+        builder.append("Informações adicionais:");
+        builder.append("\nIdioma: ").append(idioma);
+        builder.append("\nTipo de programa: ").append(tipoPrograma);
+        builder.append("\nDuração: ").append(duracao);
+
+        return builder.toString();
+    }
+
+    private BigDecimal extrairPrecoBigDecimal(String precoTexto) {
+        if (precoTexto == null) {
+            return null;
+        }
+
+        String valor = precoTexto
+                .replace("R$", "")
+                .replace("r$", "")
+                .replaceAll("[^0-9,\\.]", "")
+                .trim();
+
+        if (valor.isEmpty()) {
+            return null;
+        }
+
+        try {
+            if (valor.contains(",") && valor.contains(".")) {
+                valor = valor.replace(".", "").replace(",", ".");
+            } else if (valor.contains(",")) {
+                valor = valor.replace(",", ".");
+            }
+
+            BigDecimal preco = new BigDecimal(valor);
+
+            if (preco.compareTo(BigDecimal.ZERO) <= 0) {
+                return null;
+            }
+
+            return preco;
+        } catch (Exception e) {
+            return null;
+        }
+    }
 
     private boolean conteudoSuspeito(String... valores) {
         for (String valor : valores) {
@@ -453,6 +783,7 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
 
     private void setLoading(boolean loading) {
         botaoSalvarPacote.setEnabled(!loading);
+
         if (loading) {
             botaoSalvarPacote.setText(modoEdicao ? "Salvando alterações..." : "Criando pacote...");
         } else {

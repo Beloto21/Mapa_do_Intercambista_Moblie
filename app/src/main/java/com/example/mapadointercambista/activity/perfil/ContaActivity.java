@@ -26,11 +26,14 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
+import com.example.mapadointercambista.BuildConfig;
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.activity.agencia.HomeAgenciaActivity;
 import com.example.mapadointercambista.activity.agencia.GerenciarPacotesAgenciaActivity;
 import com.example.mapadointercambista.adapter.destino.DestinoAdapter;
+import com.example.mapadointercambista.dto.request.AgenciaUpdateRequestDto;
 import com.example.mapadointercambista.dto.request.IntercambistaUpdtRequestDto;
+import com.example.mapadointercambista.dto.response.AgenciaResponseDto;
 import com.example.mapadointercambista.dto.response.IntercambistaResponseDto;
 import com.example.mapadointercambista.model.destino.AvaliacaoDestino;
 import com.example.mapadointercambista.model.destino.Destino;
@@ -53,10 +56,17 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.imageview.ShapeableImageView;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import okhttp3.MediaType;
+import okhttp3.MultipartBody;
+import okhttp3.RequestBody;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -90,7 +100,9 @@ public class ContaActivity extends AppCompatActivity {
 
     private TextView textoUsernameConta;
     private TextView textoIdadeConta;
-
+    private boolean sincronizandoPerfil = false;
+    private boolean atualizandoUsername = false;
+    private boolean atualizandoAgencia = false;
     private RecyclerView listaFavoritosConta;
 
     private MaterialButton botaoSairConta;
@@ -117,9 +129,6 @@ public class ContaActivity extends AppCompatActivity {
     private TextView textoNumeroAvaliacoesConta;
 
     private ActivityResultLauncher<Intent> launcherGaleria;
-
-    private boolean sincronizandoPerfil = false;
-    private boolean atualizandoUsername = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -151,6 +160,7 @@ public class ContaActivity extends AppCompatActivity {
         aplicarModoImersivo();
         atualizarInterface();
         tentarSincronizarPerfilApi();
+        tentarSincronizarAgenciaApi();
     }
 
     @Override
@@ -166,6 +176,65 @@ public class ContaActivity extends AppCompatActivity {
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         );
+    }
+
+    private void tentarSincronizarAgenciaApi() {
+        if (!sessionManager.estaLogado()
+                || !sessionManager.isModoApi()
+                || !sessionManager.isContaAgencia()) {
+            return;
+        }
+
+        String username = sessionManager.getAgenciaUsername();
+
+        if (isBlank(username)) {
+            return;
+        }
+
+        if (sincronizandoPerfil) {
+            return;
+        }
+
+        sincronizandoPerfil = true;
+
+        ApiClient.getApiService(this).getAgencia(username.trim().toLowerCase())
+                .enqueue(new Callback<AgenciaResponseDto>() {
+                    @Override
+                    public void onResponse(Call<AgenciaResponseDto> call,
+                                           Response<AgenciaResponseDto> response) {
+                        sincronizandoPerfil = false;
+
+                        if (!response.isSuccessful() || response.body() == null) {
+                            return;
+                        }
+
+                        AgenciaResponseDto agencia = response.body();
+
+                        sessionManager.salvarPerfilAgenciaApi(
+                                !isBlank(agencia.getEmail()) ? agencia.getEmail() : sessionManager.getEmailUsuario(),
+                                !isBlank(agencia.getUsername()) ? agencia.getUsername() : sessionManager.getAgenciaUsername(),
+                                !isBlank(agencia.getNomeFantasia()) ? agencia.getNomeFantasia() : sessionManager.getAgenciaNomeFantasia(),
+                                !isBlank(agencia.getRazaoSocial()) ? agencia.getRazaoSocial() : sessionManager.getAgenciaRazaoSocial(),
+                                !isBlank(agencia.getCnpj()) ? agencia.getCnpj() : sessionManager.getAgenciaCnpj()
+                        );
+
+                        if (!isBlank(agencia.getUrlFotoPerfil())) {
+                            sessionManager.salvarFotoAgencia(
+                                    normalizarUrlArquivoApi(agencia.getUrlFotoPerfil())
+                            );
+                        }
+
+                        if (!isFinishing() && !isDestroyed()) {
+                            preencherDadosAgencia();
+                            atualizarResumoDaAgencia();
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(Call<AgenciaResponseDto> call, Throwable t) {
+                        sincronizandoPerfil = false;
+                    }
+                });
     }
 
     private void configurarLauncherGaleria() {
@@ -187,19 +256,316 @@ public class ContaActivity extends AppCompatActivity {
                         salvarPermissaoUri(uriSelecionada);
 
                         if (sessionManager.isContaAgencia()) {
+                            if (sessionManager.isModoApi()) {
+                                enviarFotoAgenciaApi(uriSelecionada);
+                                return;
+                            }
+
                             sessionManager.salvarFotoAgencia(uriSelecionada.toString());
                             preencherDadosAgencia();
-                            Toast.makeText(this, "Foto da agência atualizada com sucesso.", Toast.LENGTH_SHORT).show();
-                        } else {
-                            sessionManager.salvarFotoUsuario(uriSelecionada.toString());
-                            preencherDadosUsuario();
-                            Toast.makeText(this, "Foto atualizada com sucesso.", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(this, "Foto da agência atualizada localmente.", Toast.LENGTH_SHORT).show();
+                            return;
                         }
+
+                        if (sessionManager.isModoApi()) {
+                            enviarFotoPerfilApi(uriSelecionada);
+                            return;
+                        }
+
+                        sessionManager.salvarFotoUsuario(uriSelecionada.toString());
+                        preencherDadosUsuario();
+                        Toast.makeText(this, "Foto atualizada localmente.", Toast.LENGTH_SHORT).show();
+
                     } catch (Exception e) {
-                        Toast.makeText(this, "Erro ao salvar a foto.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, "Erro ao processar a foto.", Toast.LENGTH_SHORT).show();
                     }
                 }
         );
+    }
+
+    private void enviarFotoAgenciaApi(Uri uriSelecionada) {
+        String username = sessionManager.getAgenciaUsername();
+
+        if (isBlank(username)) {
+            Toast.makeText(this, "Não foi possível identificar o username da agência.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        File arquivoTemporario;
+
+        try {
+            arquivoTemporario = criarArquivoTemporarioImagem(uriSelecionada);
+        } catch (IOException e) {
+            Toast.makeText(this, "Não foi possível preparar a imagem para envio.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        if (arquivoTemporario == null || !arquivoTemporario.exists()) {
+            Toast.makeText(this, "Imagem inválida.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        String mimeType = obterMimeType(uriSelecionada);
+        RequestBody requestBody = RequestBody.create(MediaType.parse(mimeType), arquivoTemporario);
+
+        MultipartBody.Part imagemPart = MultipartBody.Part.createFormData(
+                "image",
+                arquivoTemporario.getName(),
+                requestBody
+        );
+
+        textoAlterarFoto.setEnabled(false);
+        imagemPerfilConta.setEnabled(false);
+
+        Toast.makeText(this, "Enviando foto da agência...", Toast.LENGTH_SHORT).show();
+
+        ApiClient.getApiService(this).uploadFotoAgencia(username.trim().toLowerCase(), imagemPart)
+                .enqueue(new Callback<AgenciaResponseDto>() {
+                    @Override
+                    public void onResponse(Call<AgenciaResponseDto> call,
+                                           Response<AgenciaResponseDto> response) {
+                        textoAlterarFoto.setEnabled(true);
+                        imagemPerfilConta.setEnabled(true);
+                        apagarArquivoTemporario(arquivoTemporario);
+
+                        if (!response.isSuccessful() || response.body() == null) {
+                            Toast.makeText(
+                                    ContaActivity.this,
+                                    "Não foi possível salvar a foto da agência na API.",
+                                    Toast.LENGTH_LONG
+                            ).show();
+                            return;
+                        }
+
+                        AgenciaResponseDto agencia = response.body();
+
+                        String urlFoto = agencia.getUrlFotoPerfil();
+
+                        if (isBlank(urlFoto)) {
+                            Toast.makeText(
+                                    ContaActivity.this,
+                                    "A API não retornou a URL da foto da agência.",
+                                    Toast.LENGTH_LONG
+                            ).show();
+                            return;
+                        }
+
+                        String fotoNormalizada = normalizarUrlArquivoApi(urlFoto);
+                        sessionManager.salvarFotoAgencia(fotoNormalizada);
+
+                        sessionManager.salvarPerfilAgenciaApi(
+                                !isBlank(agencia.getEmail()) ? agencia.getEmail() : sessionManager.getEmailUsuario(),
+                                !isBlank(agencia.getUsername()) ? agencia.getUsername() : sessionManager.getAgenciaUsername(),
+                                !isBlank(agencia.getNomeFantasia()) ? agencia.getNomeFantasia() : sessionManager.getAgenciaNomeFantasia(),
+                                !isBlank(agencia.getRazaoSocial()) ? agencia.getRazaoSocial() : sessionManager.getAgenciaRazaoSocial(),
+                                !isBlank(agencia.getCnpj()) ? agencia.getCnpj() : sessionManager.getAgenciaCnpj()
+                        );
+
+                        preencherDadosAgencia();
+                        atualizarResumoDaAgencia();
+
+                        Toast.makeText(
+                                ContaActivity.this,
+                                "Foto da agência atualizada com sucesso!",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                    }
+
+                    @Override
+                    public void onFailure(Call<AgenciaResponseDto> call, Throwable t) {
+                        textoAlterarFoto.setEnabled(true);
+                        imagemPerfilConta.setEnabled(true);
+                        apagarArquivoTemporario(arquivoTemporario);
+
+                        Toast.makeText(
+                                ContaActivity.this,
+                                "Falha ao enviar foto da agência. Verifique sua conexão.",
+                                Toast.LENGTH_LONG
+                        ).show();
+                    }
+                });
+    }
+
+    private void enviarFotoPerfilApi(Uri uriSelecionada) {
+        String username = sessionManager.getUsernameUsuario();
+
+        if (isBlank(username)) {
+            Toast.makeText(this, "Não foi possível identificar seu username.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        File arquivoTemporario;
+
+        try {
+            arquivoTemporario = criarArquivoTemporarioImagem(uriSelecionada);
+        } catch (IOException e) {
+            Toast.makeText(this, "Não foi possível preparar a imagem para envio.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        if (arquivoTemporario == null || !arquivoTemporario.exists()) {
+            Toast.makeText(this, "Imagem inválida.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        String mimeType = obterMimeType(uriSelecionada);
+        RequestBody requestBody = RequestBody.create(MediaType.parse(mimeType), arquivoTemporario);
+
+        MultipartBody.Part imagemPart = MultipartBody.Part.createFormData(
+                "image",
+                arquivoTemporario.getName(),
+                requestBody
+        );
+
+        textoAlterarFoto.setEnabled(false);
+        imagemPerfilConta.setEnabled(false);
+        Toast.makeText(this, "Enviando foto...", Toast.LENGTH_SHORT).show();
+
+        ApiClient.getApiService(this).uploadFotoPerfil(username, imagemPart)
+                .enqueue(new Callback<IntercambistaResponseDto>() {
+                    @Override
+                    public void onResponse(Call<IntercambistaResponseDto> call,
+                                           Response<IntercambistaResponseDto> response) {
+                        textoAlterarFoto.setEnabled(true);
+                        imagemPerfilConta.setEnabled(true);
+                        apagarArquivoTemporario(arquivoTemporario);
+
+                        if (!response.isSuccessful() || response.body() == null) {
+                            Toast.makeText(
+                                    ContaActivity.this,
+                                    "Não foi possível salvar a foto na API.",
+                                    Toast.LENGTH_LONG
+                            ).show();
+                            return;
+                        }
+
+                        String urlFoto = response.body().getUrlFotoPerfil();
+
+                        if (isBlank(urlFoto)) {
+                            Toast.makeText(
+                                    ContaActivity.this,
+                                    "A API não retornou a URL da foto.",
+                                    Toast.LENGTH_LONG
+                            ).show();
+                            return;
+                        }
+
+                        sessionManager.salvarFotoUsuario(normalizarUrlArquivoApi(urlFoto));
+                        preencherDadosUsuario();
+
+                        Toast.makeText(
+                                ContaActivity.this,
+                                "Foto atualizada com sucesso!",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                    }
+
+                    @Override
+                    public void onFailure(Call<IntercambistaResponseDto> call, Throwable t) {
+                        textoAlterarFoto.setEnabled(true);
+                        imagemPerfilConta.setEnabled(true);
+                        apagarArquivoTemporario(arquivoTemporario);
+
+                        Toast.makeText(
+                                ContaActivity.this,
+                                "Falha ao enviar foto. Verifique sua conexão.",
+                                Toast.LENGTH_LONG
+                        ).show();
+                    }
+                });
+    }
+
+    private File criarArquivoTemporarioImagem(Uri uri) throws IOException {
+        String mimeType = obterMimeType(uri);
+        String extensao = extensaoPorMime(mimeType);
+
+        File arquivo = new File(
+                getCacheDir(),
+                "perfil_upload_" + System.currentTimeMillis() + extensao
+        );
+
+        try (InputStream inputStream = getContentResolver().openInputStream(uri);
+             FileOutputStream outputStream = new FileOutputStream(arquivo)) {
+
+            if (inputStream == null) {
+                throw new IOException("InputStream nulo");
+            }
+
+            byte[] buffer = new byte[8192];
+            int bytesLidos;
+
+            while ((bytesLidos = inputStream.read(buffer)) != -1) {
+                outputStream.write(buffer, 0, bytesLidos);
+            }
+        }
+
+        long tamanhoMaximo = 5L * 1024L * 1024L;
+
+        if (arquivo.length() > tamanhoMaximo) {
+            apagarArquivoTemporario(arquivo);
+            throw new IOException("Imagem muito grande");
+        }
+
+        return arquivo;
+    }
+
+    private String obterMimeType(Uri uri) {
+        String mimeType = getContentResolver().getType(uri);
+
+        if (mimeType == null || mimeType.trim().isEmpty()) {
+            return "image/jpeg";
+        }
+
+        if (!mimeType.startsWith("image/")) {
+            return "image/jpeg";
+        }
+
+        return mimeType;
+    }
+
+    private String extensaoPorMime(String mimeType) {
+        if ("image/png".equalsIgnoreCase(mimeType)) {
+            return ".png";
+        }
+
+        if ("image/webp".equalsIgnoreCase(mimeType)) {
+            return ".webp";
+        }
+
+        return ".jpg";
+    }
+
+    private String normalizarUrlArquivoApi(String url) {
+        if (url == null || url.trim().isEmpty()) {
+            return "";
+        }
+
+        String urlSegura = url.trim();
+
+        if (urlSegura.startsWith("http://") || urlSegura.startsWith("https://")) {
+            return urlSegura;
+        }
+
+        String baseUrl = BuildConfig.API_BASE_URL;
+
+        if (baseUrl.endsWith("/") && urlSegura.startsWith("/")) {
+            return baseUrl.substring(0, baseUrl.length() - 1) + urlSegura;
+        }
+
+        if (!baseUrl.endsWith("/") && !urlSegura.startsWith("/")) {
+            return baseUrl + "/" + urlSegura;
+        }
+
+        return baseUrl + urlSegura;
+    }
+
+    private void apagarArquivoTemporario(File arquivo) {
+        try {
+            if (arquivo != null && arquivo.exists()) {
+                arquivo.delete();
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private void inicializarViews() {
@@ -691,6 +1057,7 @@ public class ContaActivity extends AppCompatActivity {
     private void executarLogoutSeguro() {
         sincronizandoPerfil = false;
         atualizandoUsername = false;
+        atualizandoAgencia = false;
 
         limparEstadoGoogleCredentialManager();
 
@@ -932,8 +1299,13 @@ public class ContaActivity extends AppCompatActivity {
     private void salvarPerfilAgencia(String nomeFantasia,
                                      String razaoSocial,
                                      String novoUsername) {
+        if (atualizandoAgencia) {
+            return;
+        }
+
         String usernameAtual = sessionManager.getAgenciaUsername();
         String emailAgencia = sessionManager.getEmailUsuario();
+        String cnpjAtual = sessionManager.getAgenciaCnpj();
 
         boolean usernameMudou = usernameAtual != null
                 && !usernameAtual.trim().isEmpty()
@@ -944,23 +1316,33 @@ public class ContaActivity extends AppCompatActivity {
             return;
         }
 
-        boolean sucesso;
-
         if (sessionManager.isModoApi()) {
-            sessionManager.atualizarPerfilAgenciaApiCache(
-                    razaoSocial,
-                    nomeFantasia,
+            if (isBlank(usernameAtual)) {
+                Toast.makeText(this, "Não foi possível identificar o username atual da agência.", Toast.LENGTH_LONG).show();
+                return;
+            }
+
+            if (isBlank(cnpjAtual)) {
+                Toast.makeText(this, "Não foi possível identificar o CNPJ da agência para atualizar na API.", Toast.LENGTH_LONG).show();
+                return;
+            }
+
+            atualizarAgenciaNaApi(
+                    usernameAtual,
                     novoUsername,
-                    sessionManager.getAgenciaCnpj()
-            );
-            sucesso = true;
-        } else {
-            sucesso = sessionManager.atualizarPerfilAgenciaLocal(
-                    razaoSocial,
                     nomeFantasia,
-                    novoUsername
+                    razaoSocial,
+                    cnpjAtual,
+                    emailAgencia
             );
+            return;
         }
+
+        boolean sucesso = sessionManager.atualizarPerfilAgenciaLocal(
+                razaoSocial,
+                nomeFantasia,
+                novoUsername
+        );
 
         if (!sucesso) {
             Toast.makeText(this, "Não foi possível atualizar a agência.", Toast.LENGTH_SHORT).show();
@@ -968,10 +1350,13 @@ public class ContaActivity extends AppCompatActivity {
         }
 
         if (usernameMudou) {
-            int pacotesAtualizados = new PacoteStorage(this)
-                    .atualizarUsernameAgenciaNosPacotes(emailAgencia, usernameAtual, novoUsername);
+            int pacotesAtualizados = pacoteStorage.atualizarUsernameAgenciaNosPacotes(
+                    emailAgencia,
+                    usernameAtual,
+                    novoUsername
+            );
 
-            android.util.Log.d("AGENCIA_DEBUG", "Pacotes atualizados após username: " + pacotesAtualizados);
+            android.util.Log.d("AGENCIA_DEBUG", "Pacotes locais atualizados após username: " + pacotesAtualizados);
         }
 
         preencherDadosAgencia();
@@ -979,6 +1364,123 @@ public class ContaActivity extends AppCompatActivity {
         textoSubtituloHeroConta.setText("Conta comercial no Mapa do Intercambista");
 
         Toast.makeText(this, "Perfil da agência atualizado com sucesso.", Toast.LENGTH_SHORT).show();
+    }
+
+    private void atualizarAgenciaNaApi(String usernameAtual,
+                                       String novoUsername,
+                                       String nomeFantasia,
+                                       String razaoSocial,
+                                       String cnpj,
+                                       String emailAgencia) {
+        atualizandoAgencia = true;
+        setEdicaoAgenciaHabilitada(false);
+
+        AgenciaUpdateRequestDto request = new AgenciaUpdateRequestDto(
+                usernameAtual,
+                novoUsername,
+                nomeFantasia,
+                razaoSocial,
+                cnpj
+        );
+
+        ApiClient.getApiService(this).updateAgencia(request)
+                .enqueue(new Callback<AgenciaResponseDto>() {
+                    @Override
+                    public void onResponse(Call<AgenciaResponseDto> call,
+                                           Response<AgenciaResponseDto> response) {
+                        atualizandoAgencia = false;
+                        setEdicaoAgenciaHabilitada(true);
+
+                        if (!response.isSuccessful() || response.body() == null) {
+                            Toast.makeText(
+                                    ContaActivity.this,
+                                    "Não foi possível atualizar a agência na API. Verifique se username, CNPJ ou razão social já estão em uso.",
+                                    Toast.LENGTH_LONG
+                            ).show();
+                            return;
+                        }
+
+                        AgenciaResponseDto agenciaAtualizada = response.body();
+
+                        String usernameFinal = !isBlank(agenciaAtualizada.getUsername())
+                                ? agenciaAtualizada.getUsername().trim().toLowerCase()
+                                : novoUsername;
+
+                        String nomeFantasiaFinal = !isBlank(agenciaAtualizada.getNomeFantasia())
+                                ? agenciaAtualizada.getNomeFantasia()
+                                : nomeFantasia;
+
+                        String razaoSocialFinal = !isBlank(agenciaAtualizada.getRazaoSocial())
+                                ? agenciaAtualizada.getRazaoSocial()
+                                : razaoSocial;
+
+                        String cnpjFinal = !isBlank(agenciaAtualizada.getCnpj())
+                                ? agenciaAtualizada.getCnpj()
+                                : cnpj;
+
+                        String emailFinal = !isBlank(agenciaAtualizada.getEmail())
+                                ? agenciaAtualizada.getEmail()
+                                : emailAgencia;
+
+                        sessionManager.salvarPerfilAgenciaApi(
+                                emailFinal,
+                                usernameFinal,
+                                nomeFantasiaFinal,
+                                razaoSocialFinal,
+                                cnpjFinal
+                        );
+
+                        if (!usernameAtual.equalsIgnoreCase(usernameFinal)) {
+                            int pacotesAtualizados = pacoteStorage.atualizarUsernameAgenciaNosPacotes(
+                                    emailFinal,
+                                    usernameAtual,
+                                    usernameFinal
+                            );
+
+                            android.util.Log.d(
+                                    "AGENCIA_DEBUG",
+                                    "Pacotes atualizados após alteração via API: " + pacotesAtualizados
+                            );
+                        }
+
+                        preencherDadosAgencia();
+                        atualizarResumoDaAgencia();
+                        textoSubtituloHeroConta.setText("Conta comercial no Mapa do Intercambista");
+
+                        Toast.makeText(
+                                ContaActivity.this,
+                                "Perfil da agência atualizado com sucesso.",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                    }
+
+                    @Override
+                    public void onFailure(Call<AgenciaResponseDto> call, Throwable t) {
+                        atualizandoAgencia = false;
+                        setEdicaoAgenciaHabilitada(true);
+
+                        Toast.makeText(
+                                ContaActivity.this,
+                                "Falha ao conectar com a API para atualizar a agência.",
+                                Toast.LENGTH_LONG
+                        ).show();
+                    }
+                });
+    }
+
+    private void setEdicaoAgenciaHabilitada(boolean habilitado) {
+        if (atalhoEditarPerfil != null) {
+            atalhoEditarPerfil.setEnabled(habilitado);
+            atalhoEditarPerfil.setAlpha(habilitado ? 1f : 0.55f);
+        }
+
+        if (textoAlterarFoto != null) {
+            textoAlterarFoto.setEnabled(habilitado);
+        }
+
+        if (imagemPerfilConta != null) {
+            imagemPerfilConta.setEnabled(habilitado);
+        }
     }
 
     private void tentarSincronizarPerfilApi() {
@@ -1023,6 +1525,11 @@ public class ContaActivity extends AppCompatActivity {
                         sessionManager.getSobrenomeUsuario(),
                         idadeRemota
                 );
+
+                String fotoRemota = body.getUrlFotoPerfil();
+                if (fotoRemota != null && !fotoRemota.trim().isEmpty()) {
+                    sessionManager.salvarFotoUsuario(fotoRemota);
+                }
 
                 if (!isFinishing() && !isDestroyed()) {
                     preencherDadosUsuario();

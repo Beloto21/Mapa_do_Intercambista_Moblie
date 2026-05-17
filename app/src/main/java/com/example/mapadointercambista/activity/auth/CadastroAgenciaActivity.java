@@ -15,7 +15,9 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.activity.agencia.HomeAgenciaActivity;
 import com.example.mapadointercambista.dto.request.CreateAgenciaRequestDto;
+import com.example.mapadointercambista.dto.request.LoginRequestDto;
 import com.example.mapadointercambista.dto.response.AgenciaResponseDto;
+import com.example.mapadointercambista.dto.response.LoginResponseDto;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.network.ApiService;
@@ -251,56 +253,98 @@ public class CadastroAgenciaActivity extends AppCompatActivity {
         apiService.registerAgencia(request).enqueue(new Callback<AgenciaResponseDto>() {
             @Override
             public void onResponse(Call<AgenciaResponseDto> call, Response<AgenciaResponseDto> response) {
-                if (!isFinishing() && !isDestroyed()) {
+                if (!response.isSuccessful() || response.body() == null) {
                     setLoading(false);
+                    Toast.makeText(
+                            CadastroAgenciaActivity.this,
+                            "Não foi possível cadastrar. Verifique se e-mail, CNPJ ou username já estão em uso.",
+                            Toast.LENGTH_LONG
+                    ).show();
+                    return;
                 }
 
-                if (response.isSuccessful() && response.body() != null) {
-                    AgenciaResponseDto body = response.body();
+                AgenciaResponseDto agencia = response.body();
 
-                    sessionManager.salvarPerfilAgenciaApi(
-                            body.getEmail(),
-                            body.getUsername(),
-                            body.getNomeFantasia(),
-                            body.getRazaoSocial(),
-                            body.getCnpj()
+                sessionManager.salvarPerfilAgenciaApi(
+                        agencia.getEmail(),
+                        agencia.getUsername(),
+                        agencia.getNomeFantasia(),
+                        agencia.getRazaoSocial(),
+                        agencia.getCnpj()
+                );
+
+                fazerLoginAutomaticoAgencia(sessionManager, email, senha, agencia);
+            }
+
+            @Override
+            public void onFailure(Call<AgenciaResponseDto> call, Throwable t) {
+                setLoading(false);
+                Toast.makeText(
+                        CadastroAgenciaActivity.this,
+                        "Não foi possível conectar à API. Verifique sua internet e tente novamente.",
+                        Toast.LENGTH_LONG
+                ).show();
+            }
+        });
+    }
+
+    private void fazerLoginAutomaticoAgencia(SessionManager sessionManager,
+                                             String email,
+                                             String senha,
+                                             AgenciaResponseDto agencia) {
+        ApiService apiService = ApiClient.getApiService(this);
+        LoginRequestDto request = new LoginRequestDto(email, senha);
+
+        apiService.login(request).enqueue(new Callback<LoginResponseDto>() {
+            @Override
+            public void onResponse(Call<LoginResponseDto> call, Response<LoginResponseDto> response) {
+                setLoading(false);
+
+                if (response.isSuccessful()
+                        && response.body() != null
+                        && response.body().getToken() != null
+                        && !response.body().getToken().trim().isEmpty()) {
+
+                    sessionManager.salvarLoginApiAgencia(
+                            email,
+                            response.body().getToken().trim(),
+                            4 * 60 * 60 * 1000L
                     );
 
-                    sessionManager.salvarTipoConta("agencia");
+                    sessionManager.salvarPerfilAgenciaApi(
+                            agencia.getEmail(),
+                            agencia.getUsername(),
+                            agencia.getNomeFantasia(),
+                            agencia.getRazaoSocial(),
+                            agencia.getCnpj()
+                    );
+
+                    inputSenha.setText("");
+                    inputConfirmarSenha.setText("");
 
                     Toast.makeText(CadastroAgenciaActivity.this, "Agência cadastrada com sucesso!", Toast.LENGTH_SHORT).show();
                     abrirContaAgencia();
                     return;
                 }
 
-                cadastrarAgenciaLocalmente(
-                        sessionManager,
-                        razaoSocial,
-                        nomeFantasia,
-                        cnpj,
-                        username,
-                        email,
-                        senha,
-                        "API indisponível para cadastro remoto. Agência salva localmente."
-                );
+                Toast.makeText(
+                        CadastroAgenciaActivity.this,
+                        "Agência criada. Faça login para continuar.",
+                        Toast.LENGTH_LONG
+                ).show();
+
+                finish();
             }
 
             @Override
-            public void onFailure(Call<AgenciaResponseDto> call, Throwable t) {
-                if (!isFinishing() && !isDestroyed()) {
-                    setLoading(false);
-                }
-
-                cadastrarAgenciaLocalmente(
-                        sessionManager,
-                        razaoSocial,
-                        nomeFantasia,
-                        cnpj,
-                        username,
-                        email,
-                        senha,
-                        "API indisponível. Agência salva localmente."
-                );
+            public void onFailure(Call<LoginResponseDto> call, Throwable t) {
+                setLoading(false);
+                Toast.makeText(
+                        CadastroAgenciaActivity.this,
+                        "Agência criada. Faça login para continuar.",
+                        Toast.LENGTH_LONG
+                ).show();
+                finish();
             }
         });
     }

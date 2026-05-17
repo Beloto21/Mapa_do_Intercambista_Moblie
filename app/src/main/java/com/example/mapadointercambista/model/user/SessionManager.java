@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.Base64;
 
+import com.example.mapadointercambista.BuildConfig;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 
@@ -287,7 +288,9 @@ public class SessionManager {
     public void salvarLoginApiAgencia(String email, String token, long duracaoMillis) {
         long expirationTime = System.currentTimeMillis() + duracaoMillis;
 
-        editor.putString(KEY_EMAIL_LOGADO, valorSeguro(email));
+        limparCachePerfilApi();
+
+        editor.putString(KEY_EMAIL_LOGADO, valorSeguro(email).toLowerCase());
         editor.putString(KEY_TOKEN, valorSeguro(token));
         editor.putLong(KEY_TOKEN_EXPIRATION, expirationTime);
         editor.putString(KEY_AUTH_MODE, AUTH_MODE_API);
@@ -295,11 +298,12 @@ public class SessionManager {
         editor.apply();
     }
 
-
     public void salvarLoginApi(String email, String token, long duracaoMillis) {
         long expirationTime = System.currentTimeMillis() + duracaoMillis;
 
-        editor.putString(KEY_EMAIL_LOGADO, valorSeguro(email));
+        limparCachePerfilAgenciaApi();
+
+        editor.putString(KEY_EMAIL_LOGADO, valorSeguro(email).toLowerCase());
         editor.putString(KEY_TOKEN, valorSeguro(token));
         editor.putLong(KEY_TOKEN_EXPIRATION, expirationTime);
         editor.putString(KEY_AUTH_MODE, AUTH_MODE_API);
@@ -774,7 +778,7 @@ public class SessionManager {
         }
 
         String fotoApi = prefs.getString(KEY_API_FOTO_URI, "");
-        return fotoApi != null ? fotoApi : "";
+        return normalizarUrlArquivoApi(fotoApi);
     }
 
     public void salvarFotoUsuario(String fotoUri) {
@@ -796,9 +800,36 @@ public class SessionManager {
         }
 
         if (isModoApi()) {
-            editor.putString(KEY_API_FOTO_URI, valorSeguro(fotoUri));
+            editor.putString(KEY_API_FOTO_URI, normalizarUrlArquivoApi(fotoUri));
             editor.apply();
         }
+    }
+
+    private String normalizarUrlArquivoApi(String url) {
+        if (url == null || url.trim().isEmpty()) {
+            return "";
+        }
+
+        String urlSegura = url.trim();
+
+        if (urlSegura.startsWith("content://")
+                || urlSegura.startsWith("file://")
+                || urlSegura.startsWith("http://")
+                || urlSegura.startsWith("https://")) {
+            return urlSegura;
+        }
+
+        String baseUrl = BuildConfig.API_BASE_URL;
+
+        if (baseUrl.endsWith("/") && urlSegura.startsWith("/")) {
+            return baseUrl.substring(0, baseUrl.length() - 1) + urlSegura;
+        }
+
+        if (!baseUrl.endsWith("/") && !urlSegura.startsWith("/")) {
+            return baseUrl + "/" + urlSegura;
+        }
+
+        return baseUrl + urlSegura;
     }
 
     public void salvarUsuarioLocalSeNaoExistir(String nome, String email, String senha) {

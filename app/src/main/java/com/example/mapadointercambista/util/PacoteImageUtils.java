@@ -20,11 +20,13 @@ public final class PacoteImageUtils {
             return;
         }
 
-        if (pacote != null
-                && pacote.getImagemUri() != null
-                && !pacote.getImagemUri().trim().isEmpty()) {
+        String imagem = pacote != null ? pacote.getImagemUri() : "";
+
+        if (imagem != null && !imagem.trim().isEmpty()) {
+            String imagemNormalizada = PacoteApiMapper.normalizarUrlArquivoApi(imagem);
+
             Glide.with(context)
-                    .load(Uri.parse(pacote.getImagemUri()))
+                    .load(Uri.parse(imagemNormalizada))
                     .centerCrop()
                     .placeholder(R.drawable.ic_world)
                     .error(R.drawable.ic_world)

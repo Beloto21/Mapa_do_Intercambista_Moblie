@@ -15,7 +15,9 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.mapadointercambista.BuildConfig;
 import com.example.mapadointercambista.R;
+import com.example.mapadointercambista.dto.request.LoginRequestDto;
 import com.example.mapadointercambista.dto.request.RegisterUserRequestDto;
+import com.example.mapadointercambista.dto.response.LoginResponseDto;
 import com.example.mapadointercambista.dto.response.RegisterUserResponseDto;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.network.ApiClient;
@@ -48,7 +50,7 @@ public class CadastroActivity extends AppCompatActivity {
 
     private boolean senhaVisivel = false;
     private boolean confirmarSenhaVisivel = false;
-
+    private static final long DURACAO_TOKEN_API_MILLIS = 4 * 60 * 60 * 1000L;
     private EditText inputNome;
     private EditText inputSobrenome;
     private EditText inputUsername;
@@ -114,7 +116,11 @@ public class CadastroActivity extends AppCompatActivity {
         botaoGoogleCadastro = findViewById(R.id.botaoGoogleCadastro);
         credentialManager = CredentialManager.create(this);
 
-        botaoGoogleCadastro.setOnClickListener(v -> iniciarCadastroGoogle());
+        botaoGoogleCadastro.setEnabled(false);
+        botaoGoogleCadastro.setAlpha(0.55f);
+        botaoGoogleCadastro.setOnClickListener(v ->
+                Toast.makeText(this, "Cadastro com Google será integrado quando a API suportar esse login.", Toast.LENGTH_LONG).show()
+        );
 
         botaoCadastrar.setOnClickListener(v -> {
             String nome = inputNome.getText().toString().trim();
@@ -617,73 +623,85 @@ public class CadastroActivity extends AppCompatActivity {
         apiService.registerIntercambista(request).enqueue(new Callback<RegisterUserResponseDto>() {
             @Override
             public void onResponse(Call<RegisterUserResponseDto> call, Response<RegisterUserResponseDto> response) {
-                if (!isFinishing() && !isDestroyed()) {
+                if (!response.isSuccessful()) {
                     setLoading(false);
+                    Toast.makeText(
+                            CadastroActivity.this,
+                            "Não foi possível cadastrar. Verifique se o e-mail ou username já estão em uso.",
+                            Toast.LENGTH_LONG
+                    ).show();
+                    return;
                 }
 
-                if (response.isSuccessful()) {
-                    sessionManager.salvarUsuarioLocalSeNaoExistir(
-                            nome,
-                            sobrenome,
-                            username,
-                            idade,
+                fazerLoginAutomaticoUsuario(sessionManager, nome, sobrenome, username, idade, email, senha);
+            }
+
+            @Override
+            public void onFailure(Call<RegisterUserResponseDto> call, Throwable t) {
+                setLoading(false);
+                Toast.makeText(
+                        CadastroActivity.this,
+                        "Não foi possível conectar à API. Verifique sua internet e tente novamente.",
+                        Toast.LENGTH_LONG
+                ).show();
+            }
+        });
+    }
+
+    private void fazerLoginAutomaticoUsuario(SessionManager sessionManager,
+                                             String nome,
+                                             String sobrenome,
+                                             String username,
+                                             int idade,
+                                             String email,
+                                             String senha) {
+        ApiService apiService = ApiClient.getApiService(this);
+        LoginRequestDto request = new LoginRequestDto(email, senha);
+
+        apiService.login(request).enqueue(new Callback<LoginResponseDto>() {
+            @Override
+            public void onResponse(Call<LoginResponseDto> call, Response<LoginResponseDto> response) {
+                setLoading(false);
+
+                if (response.isSuccessful()
+                        && response.body() != null
+                        && response.body().getToken() != null
+                        && !response.body().getToken().trim().isEmpty()) {
+
+                    sessionManager.salvarLoginApi(
                             email,
-                            senha
+                            response.body().getToken().trim(),
+                            DURACAO_TOKEN_API_MILLIS
                     );
 
                     sessionManager.salvarPerfilApi(nome, email, username, sobrenome, idade);
+
+                    inputSenha.setText("");
+                    inputConfirmarSenha.setText("");
 
                     Toast.makeText(CadastroActivity.this, "Conta criada com sucesso!", Toast.LENGTH_SHORT).show();
                     abrirConta();
                     return;
                 }
 
-                boolean cadastradoLocal = sessionManager.cadastrarUsuario(
-                        nome,
-                        sobrenome,
-                        username,
-                        idade,
-                        email,
-                        senha
-                );
+                Toast.makeText(
+                        CadastroActivity.this,
+                        "Conta criada. Faça login para continuar.",
+                        Toast.LENGTH_LONG
+                ).show();
 
-                if (cadastradoLocal) {
-                    Toast.makeText(
-                            CadastroActivity.this,
-                            "API indisponível para cadastro remoto. Conta salva localmente.",
-                            Toast.LENGTH_LONG
-                    ).show();
-                    abrirConta();
-                } else {
-                    Toast.makeText(CadastroActivity.this, "Já existe uma conta com este e-mail", Toast.LENGTH_SHORT).show();
-                }
+                finish();
             }
 
             @Override
-            public void onFailure(Call<RegisterUserResponseDto> call, Throwable t) {
-                if (!isFinishing() && !isDestroyed()) {
-                    setLoading(false);
-                }
-
-                boolean cadastradoLocal = sessionManager.cadastrarUsuario(
-                        nome,
-                        sobrenome,
-                        username,
-                        idade,
-                        email,
-                        senha
-                );
-
-                if (cadastradoLocal) {
-                    Toast.makeText(
-                            CadastroActivity.this,
-                            "API indisponível. Cadastro salvo localmente.",
-                            Toast.LENGTH_LONG
-                    ).show();
-                    finish();
-                } else {
-                    Toast.makeText(CadastroActivity.this, "Já existe uma conta com este e-mail", Toast.LENGTH_SHORT).show();
-                }
+            public void onFailure(Call<LoginResponseDto> call, Throwable t) {
+                setLoading(false);
+                Toast.makeText(
+                        CadastroActivity.this,
+                        "Conta criada. Faça login para continuar.",
+                        Toast.LENGTH_LONG
+                ).show();
+                finish();
             }
         });
     }

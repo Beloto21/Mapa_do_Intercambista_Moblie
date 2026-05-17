@@ -1,7 +1,11 @@
 package com.example.mapadointercambista.activity.perfil;
 
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.text.InputFilter;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.RadioButton;
 import android.widget.TextView;
@@ -12,11 +16,14 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.mapadointercambista.R;
+import com.example.mapadointercambista.model.user.SessionManager;
+import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 
 public class ConfiguracoesActivity extends AppCompatActivity {
 
     private static final String PREF_CONFIG = "configuracoes_app";
+
     private static final String KEY_IDIOMA = "idioma";
     private static final String KEY_NOTIFICACOES = "notificacoes";
     private static final String KEY_CIDADE = "cidade";
@@ -25,6 +32,14 @@ public class ConfiguracoesActivity extends AppCompatActivity {
     private static final String KEY_MOSTRAR_EMAIL = "mostrar_email";
     private static final String KEY_RELOGIN_APP = "relogin_app";
     private static final String KEY_BLOQUEAR_SCREENSHOT = "bloquear_screenshot";
+
+    private SessionManager sessionManager;
+    private SharedPreferences prefs;
+
+    private TextView textoTituloConfiguracoes;
+    private TextView textoSubtituloConfiguracoes;
+    private TextView textoTituloLocalizacaoConfiguracoes;
+    private TextView textoTituloPrivacidadeConfiguracoes;
 
     private TextView textoValorIdioma;
     private TextView textoValorNotificacoes;
@@ -39,28 +54,41 @@ public class ConfiguracoesActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_configuracoes);
 
-        aplicarModoImersivo();
+        sessionManager = new SessionManager(this);
+        prefs = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE);
+
+        aplicarProtecaoDeTela();
+        aplicarLayoutPadrao();
         inicializarViews();
         configurarAcoes();
+        atualizarTextoPorTipoConta();
         atualizarResumoConfiguracoes();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        aplicarModoImersivo();
+        aplicarProtecaoDeTela();
+        aplicarLayoutPadrao();
+        atualizarTextoPorTipoConta();
         atualizarResumoConfiguracoes();
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+
         if (hasFocus) {
-            aplicarModoImersivo();
+            aplicarLayoutPadrao();
         }
     }
 
     private void inicializarViews() {
+        textoTituloConfiguracoes = findViewById(R.id.textoTituloConfiguracoes);
+        textoSubtituloConfiguracoes = findViewById(R.id.textoSubtituloConfiguracoes);
+        textoTituloLocalizacaoConfiguracoes = findViewById(R.id.textoTituloLocalizacaoConfiguracoes);
+        textoTituloPrivacidadeConfiguracoes = findViewById(R.id.textoTituloPrivacidadeConfiguracoes);
+
         textoValorIdioma = findViewById(R.id.textoValorIdiomaConfiguracoes);
         textoValorNotificacoes = findViewById(R.id.textoValorNotificacoesConfiguracoes);
         textoValorLocalizacao = findViewById(R.id.textoValorLocalizacaoConfiguracoes);
@@ -83,14 +111,33 @@ public class ConfiguracoesActivity extends AppCompatActivity {
         findViewById(R.id.itemSegurancaConfiguracoes).setOnClickListener(v -> abrirDialogSeguranca());
 
         findViewById(R.id.itemTermosConfiguracoes).setOnClickListener(v -> {
-            startActivity(new android.content.Intent(this, TermosUsoActivity.class));
+            startActivity(new Intent(this, TermosUsoActivity.class));
             TransitionHelper.slideForward(this);
         });
 
         findViewById(R.id.itemSuporteConfiguracoes).setOnClickListener(v -> {
-            startActivity(new android.content.Intent(this, SuporteActivity.class));
+            startActivity(new Intent(this, SuporteActivity.class));
             TransitionHelper.slideForward(this);
         });
+    }
+
+    private void atualizarTextoPorTipoConta() {
+        boolean agencia = sessionManager != null
+                && sessionManager.estaLogado()
+                && sessionManager.isContaAgencia();
+
+        if (agencia) {
+            textoTituloConfiguracoes.setText("Configurações da agência");
+            textoSubtituloConfiguracoes.setText("Controle preferências comerciais, privacidade e segurança da conta");
+            textoTituloLocalizacaoConfiguracoes.setText("Cidade sede");
+            textoTituloPrivacidadeConfiguracoes.setText("Privacidade comercial");
+            return;
+        }
+
+        textoTituloConfiguracoes.setText("Configurações");
+        textoSubtituloConfiguracoes.setText("Personalize o aplicativo do seu jeito");
+        textoTituloLocalizacaoConfiguracoes.setText("Localização");
+        textoTituloPrivacidadeConfiguracoes.setText("Privacidade");
     }
 
     private void atualizarResumoConfiguracoes() {
@@ -103,286 +150,180 @@ public class ConfiguracoesActivity extends AppCompatActivity {
     }
 
     private void abrirDialogIdioma() {
-        View view = getLayoutInflater().inflate(R.layout.dialog_opcoes_radio, null);
-
-        TextView titulo = view.findViewById(R.id.textoTituloDialogOpcoes);
-        RadioButton radioOpcao1 = view.findViewById(R.id.radioOpcao1Dialog);
-        RadioButton radioOpcao2 = view.findViewById(R.id.radioOpcao2Dialog);
-        RadioButton radioOpcao3 = view.findViewById(R.id.radioOpcao3Dialog);
-
-        titulo.setText("Escolha o idioma");
-        radioOpcao1.setText("Português - Brasil");
-        radioOpcao2.setText("English");
-        radioOpcao3.setText("Español");
-
-        String idiomaAtual = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                .getString(KEY_IDIOMA, "pt-BR");
-
-        if ("en".equals(idiomaAtual)) {
-            radioOpcao2.setChecked(true);
-        } else if ("es".equals(idiomaAtual)) {
-            radioOpcao3.setChecked(true);
-        } else {
-            radioOpcao1.setChecked(true);
-        }
-
-        View.OnClickListener selecionarUnico = v -> {
-            radioOpcao1.setChecked(v == radioOpcao1);
-            radioOpcao2.setChecked(v == radioOpcao2);
-            radioOpcao3.setChecked(v == radioOpcao3);
-        };
-
-        radioOpcao1.setOnClickListener(selecionarUnico);
-        radioOpcao2.setOnClickListener(selecionarUnico);
-        radioOpcao3.setOnClickListener(selecionarUnico);
-
-        new AlertDialog.Builder(this)
-                .setTitle("Idioma")
-                .setView(view)
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Salvar", (dialog, which) -> {
-                    String valorSelecionado = "pt-BR";
-
-                    if (radioOpcao2.isChecked()) {
-                        valorSelecionado = "en";
-                    } else if (radioOpcao3.isChecked()) {
-                        valorSelecionado = "es";
-                    }
-
-                    getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                            .edit()
-                            .putString(KEY_IDIOMA, valorSelecionado)
-                            .apply();
-
+        abrirDialogOpcoes(
+                "Idioma",
+                "Escolha o idioma",
+                new String[]{"Português - Brasil", "English", "Español"},
+                new String[]{"pt-BR", "en", "es"},
+                prefs.getString(KEY_IDIOMA, "pt-BR"),
+                valor -> {
+                    prefs.edit().putString(KEY_IDIOMA, valor).apply();
                     atualizarResumoConfiguracoes();
                     Toast.makeText(this, "Idioma salvo com sucesso.", Toast.LENGTH_SHORT).show();
-                })
-                .show();
+                }
+        );
     }
 
     private void abrirDialogNotificacoes() {
-        View view = getLayoutInflater().inflate(R.layout.dialog_opcoes_radio, null);
+        boolean agencia = isAgencia();
 
-        TextView titulo = view.findViewById(R.id.textoTituloDialogOpcoes);
-        RadioButton radioOpcao1 = view.findViewById(R.id.radioOpcao1Dialog);
-        RadioButton radioOpcao2 = view.findViewById(R.id.radioOpcao2Dialog);
-        RadioButton radioOpcao3 = view.findViewById(R.id.radioOpcao3Dialog);
+        String opcao1 = agencia ? "Todas as notificações comerciais" : "Todas";
+        String opcao2 = "Somente importantes";
+        String opcao3 = "Nenhuma";
 
-        titulo.setText("Escolha o tipo de notificações");
-        radioOpcao1.setText("Todas");
-        radioOpcao2.setText("Somente importantes");
-        radioOpcao3.setText("Nenhuma");
-
-        String notificacaoAtual = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                .getString(KEY_NOTIFICACOES, "todas");
-
-        if ("importantes".equals(notificacaoAtual)) {
-            radioOpcao2.setChecked(true);
-        } else if ("nenhuma".equals(notificacaoAtual)) {
-            radioOpcao3.setChecked(true);
-        } else {
-            radioOpcao1.setChecked(true);
-        }
-
-        View.OnClickListener selecionarUnico = v -> {
-            radioOpcao1.setChecked(v == radioOpcao1);
-            radioOpcao2.setChecked(v == radioOpcao2);
-            radioOpcao3.setChecked(v == radioOpcao3);
-        };
-
-        radioOpcao1.setOnClickListener(selecionarUnico);
-        radioOpcao2.setOnClickListener(selecionarUnico);
-        radioOpcao3.setOnClickListener(selecionarUnico);
-
-        new AlertDialog.Builder(this)
-                .setTitle("Notificações")
-                .setView(view)
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Salvar", (dialog, which) -> {
-                    String valorSelecionado = "todas";
-
-                    if (radioOpcao2.isChecked()) {
-                        valorSelecionado = "importantes";
-                    } else if (radioOpcao3.isChecked()) {
-                        valorSelecionado = "nenhuma";
-                    }
-
-                    getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                            .edit()
-                            .putString(KEY_NOTIFICACOES, valorSelecionado)
-                            .apply();
-
+        abrirDialogOpcoes(
+                "Notificações",
+                "Escolha o tipo de notificações",
+                new String[]{opcao1, opcao2, opcao3},
+                new String[]{"todas", "importantes", "nenhuma"},
+                prefs.getString(KEY_NOTIFICACOES, "todas"),
+                valor -> {
+                    prefs.edit().putString(KEY_NOTIFICACOES, valor).apply();
                     atualizarResumoConfiguracoes();
                     Toast.makeText(this, "Preferência de notificações salva.", Toast.LENGTH_SHORT).show();
-                })
-                .show();
+                }
+        );
     }
 
     private void abrirDialogCidade() {
         View view = getLayoutInflater().inflate(R.layout.dialog_input_simples, null);
         EditText input = view.findViewById(R.id.inputDialogSimples);
 
-        input.setHint("Digite sua cidade");
-        input.setText(getSharedPreferences(PREF_CONFIG, MODE_PRIVATE).getString(KEY_CIDADE, ""));
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(60)});
+        input.setHint(isAgencia() ? "Digite a cidade sede da agência" : "Digite sua cidade");
+        input.setText(prefs.getString(KEY_CIDADE, ""));
 
         new AlertDialog.Builder(this)
-                .setTitle("Selecionar cidade")
+                .setTitle(isAgencia() ? "Cidade sede" : "Selecionar cidade")
                 .setView(view)
                 .setNegativeButton("Cancelar", null)
                 .setNeutralButton("Limpar", (dialog, which) -> {
-                    getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                            .edit()
-                            .remove(KEY_CIDADE)
-                            .apply();
-
+                    prefs.edit().remove(KEY_CIDADE).apply();
                     atualizarResumoConfiguracoes();
-                    Toast.makeText(this, "Cidade removida.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Localização removida.", Toast.LENGTH_SHORT).show();
                 })
                 .setPositiveButton("Salvar", (dialog, which) -> {
-                    String cidade = input.getText().toString().trim();
+                    String cidade = InputSecurityUtils.sanitizeUserText(input.getText().toString());
 
-                    if (cidade.isEmpty()) {
+                    if (cidade.length() < 2) {
                         Toast.makeText(this, "Digite uma cidade válida.", Toast.LENGTH_SHORT).show();
                         return;
                     }
 
-                    getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                            .edit()
-                            .putString(KEY_CIDADE, cidade)
-                            .apply();
+                    if (InputSecurityUtils.containsSuspiciousPattern(cidade)) {
+                        Toast.makeText(this, "Conteúdo inválido detectado.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    prefs.edit().putString(KEY_CIDADE, cidade).apply();
 
                     atualizarResumoConfiguracoes();
-                    Toast.makeText(this, "Cidade salva com sucesso.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Localização salva com sucesso.", Toast.LENGTH_SHORT).show();
                 })
                 .show();
     }
 
     private void abrirDialogAcessibilidade() {
-        View view = getLayoutInflater().inflate(R.layout.dialog_opcoes_radio, null);
-
-        TextView titulo = view.findViewById(R.id.textoTituloDialogOpcoes);
-        RadioButton radioOpcao1 = view.findViewById(R.id.radioOpcao1Dialog);
-        RadioButton radioOpcao2 = view.findViewById(R.id.radioOpcao2Dialog);
-        RadioButton radioOpcao3 = view.findViewById(R.id.radioOpcao3Dialog);
-
-        titulo.setText("Escolha o modo de acessibilidade");
-        radioOpcao1.setText("Padrão");
-        radioOpcao2.setText("Texto ampliado");
-        radioOpcao3.setText("Alto contraste");
-
-        String acessibilidadeAtual = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                .getString(KEY_ACESSIBILIDADE, "padrao");
-
-        if ("texto_ampliado".equals(acessibilidadeAtual)) {
-            radioOpcao2.setChecked(true);
-        } else if ("alto_contraste".equals(acessibilidadeAtual)) {
-            radioOpcao3.setChecked(true);
-        } else {
-            radioOpcao1.setChecked(true);
-        }
-
-        View.OnClickListener selecionarUnico = v -> {
-            radioOpcao1.setChecked(v == radioOpcao1);
-            radioOpcao2.setChecked(v == radioOpcao2);
-            radioOpcao3.setChecked(v == radioOpcao3);
-        };
-
-        radioOpcao1.setOnClickListener(selecionarUnico);
-        radioOpcao2.setOnClickListener(selecionarUnico);
-        radioOpcao3.setOnClickListener(selecionarUnico);
-
-        new AlertDialog.Builder(this)
-                .setTitle("Acessibilidade")
-                .setView(view)
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Salvar", (dialog, which) -> {
-                    String valorSelecionado = "padrao";
-
-                    if (radioOpcao2.isChecked()) {
-                        valorSelecionado = "texto_ampliado";
-                    } else if (radioOpcao3.isChecked()) {
-                        valorSelecionado = "alto_contraste";
-                    }
-
-                    getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                            .edit()
-                            .putString(KEY_ACESSIBILIDADE, valorSelecionado)
-                            .apply();
-
+        abrirDialogOpcoes(
+                "Acessibilidade",
+                "Escolha o modo de acessibilidade",
+                new String[]{"Padrão", "Texto ampliado", "Alto contraste"},
+                new String[]{"padrao", "texto_ampliado", "alto_contraste"},
+                prefs.getString(KEY_ACESSIBILIDADE, "padrao"),
+                valor -> {
+                    prefs.edit().putString(KEY_ACESSIBILIDADE, valor).apply();
                     atualizarResumoConfiguracoes();
                     Toast.makeText(this, "Preferência de acessibilidade salva.", Toast.LENGTH_SHORT).show();
-                })
-                .show();
+                }
+        );
     }
 
     private void abrirDialogPrivacidade() {
-        View view = getLayoutInflater().inflate(R.layout.dialog_opcoes_radio, null);
+        boolean agencia = isAgencia();
 
-        TextView titulo = view.findViewById(R.id.textoTituloDialogOpcoes);
-        RadioButton radioOpcao1 = view.findViewById(R.id.radioOpcao1Dialog);
-        RadioButton radioOpcao2 = view.findViewById(R.id.radioOpcao2Dialog);
-        RadioButton radioOpcao3 = view.findViewById(R.id.radioOpcao3Dialog);
+        String opcao1 = agencia
+                ? "Perfil comercial visível e mostrar e-mail"
+                : "Perfil visível e mostrar e-mail";
 
-        titulo.setText("Escolha a visibilidade do perfil");
-        radioOpcao1.setText("Perfil visível e mostrar e-mail");
-        radioOpcao2.setText("Perfil visível sem mostrar e-mail");
-        radioOpcao3.setText("Perfil mais privado");
+        String opcao2 = agencia
+                ? "Perfil comercial visível sem mostrar e-mail"
+                : "Perfil visível sem mostrar e-mail";
 
-        boolean perfilVisivel = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                .getBoolean(KEY_PERFIL_VISIVEL, true);
-        boolean mostrarEmail = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                .getBoolean(KEY_MOSTRAR_EMAIL, false);
+        String opcao3 = agencia
+                ? "Perfil comercial mais privado"
+                : "Perfil mais privado";
 
-        if (!perfilVisivel) {
-            radioOpcao3.setChecked(true);
-        } else if (mostrarEmail) {
-            radioOpcao1.setChecked(true);
-        } else {
-            radioOpcao2.setChecked(true);
-        }
+        String valorAtual = getValorPrivacidadeAtual();
 
-        View.OnClickListener selecionarUnico = v -> {
-            radioOpcao1.setChecked(v == radioOpcao1);
-            radioOpcao2.setChecked(v == radioOpcao2);
-            radioOpcao3.setChecked(v == radioOpcao3);
-        };
+        abrirDialogOpcoes(
+                agencia ? "Privacidade comercial" : "Privacidade",
+                "Escolha a visibilidade do perfil",
+                new String[]{opcao1, opcao2, opcao3},
+                new String[]{"visivel_email", "visivel_sem_email", "privado"},
+                valorAtual,
+                valor -> {
+                    boolean novoPerfilVisivel = !"privado".equals(valor);
+                    boolean novoMostrarEmail = "visivel_email".equals(valor);
 
-        radioOpcao1.setOnClickListener(selecionarUnico);
-        radioOpcao2.setOnClickListener(selecionarUnico);
-        radioOpcao3.setOnClickListener(selecionarUnico);
-
-        new AlertDialog.Builder(this)
-                .setTitle("Privacidade")
-                .setView(view)
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Salvar", (dialog, which) -> {
-                    boolean novoPerfilVisivel = true;
-                    boolean novoMostrarEmail = false;
-
-                    if (radioOpcao1.isChecked()) {
-                        novoPerfilVisivel = true;
-                        novoMostrarEmail = true;
-                    } else if (radioOpcao2.isChecked()) {
-                        novoPerfilVisivel = true;
-                        novoMostrarEmail = false;
-                    } else if (radioOpcao3.isChecked()) {
-                        novoPerfilVisivel = false;
-                        novoMostrarEmail = false;
-                    }
-
-                    getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                            .edit()
+                    prefs.edit()
                             .putBoolean(KEY_PERFIL_VISIVEL, novoPerfilVisivel)
                             .putBoolean(KEY_MOSTRAR_EMAIL, novoMostrarEmail)
                             .apply();
 
                     atualizarResumoConfiguracoes();
                     Toast.makeText(this, "Preferências de privacidade salvas.", Toast.LENGTH_SHORT).show();
-                })
-                .show();
+                }
+        );
     }
 
     private void abrirDialogSeguranca() {
+        String valorAtual = getValorSegurancaAtual();
+
+        abrirDialogOpcoes(
+                "Segurança",
+                "Escolha o modo de segurança",
+                new String[]{
+                        "Padrão",
+                        "Reforçado",
+                        "Máximo - bloqueia capturas de tela"
+                },
+                new String[]{"padrao", "reforcado", "maximo"},
+                valorAtual,
+                valor -> {
+                    boolean novoRelogin = false;
+                    boolean novoBloquearScreenshot = false;
+
+                    if ("reforcado".equals(valor)) {
+                        novoRelogin = true;
+                    } else if ("maximo".equals(valor)) {
+                        novoRelogin = true;
+                        novoBloquearScreenshot = true;
+                    }
+
+                    prefs.edit()
+                            .putBoolean(KEY_RELOGIN_APP, novoRelogin)
+                            .putBoolean(KEY_BLOQUEAR_SCREENSHOT, novoBloquearScreenshot)
+                            .apply();
+
+                    aplicarProtecaoDeTela();
+                    atualizarResumoConfiguracoes();
+
+                    Toast.makeText(this, "Preferências de segurança salvas.", Toast.LENGTH_SHORT).show();
+                }
+        );
+    }
+
+    private void abrirDialogOpcoes(String tituloDialog,
+                                   String tituloInterno,
+                                   String[] labels,
+                                   String[] valores,
+                                   String valorAtual,
+                                   OpcaoSelecionadaCallback callback) {
+        if (labels == null || valores == null || labels.length != 3 || valores.length != 3) {
+            Toast.makeText(this, "Opções inválidas.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         View view = getLayoutInflater().inflate(R.layout.dialog_opcoes_radio, null);
 
         TextView titulo = view.findViewById(R.id.textoTituloDialogOpcoes);
@@ -390,28 +331,33 @@ public class ConfiguracoesActivity extends AppCompatActivity {
         RadioButton radioOpcao2 = view.findViewById(R.id.radioOpcao2Dialog);
         RadioButton radioOpcao3 = view.findViewById(R.id.radioOpcao3Dialog);
 
-        titulo.setText("Escolha o modo de segurança");
-        radioOpcao1.setText("Padrão");
-        radioOpcao2.setText("Reforçado");
-        radioOpcao3.setText("Máximo");
+        titulo.setText(tituloInterno);
 
-        boolean relogin = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                .getBoolean(KEY_RELOGIN_APP, false);
-        boolean bloquearScreenshot = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                .getBoolean(KEY_BLOQUEAR_SCREENSHOT, false);
+        radioOpcao1.setText(labels[0]);
+        radioOpcao2.setText(labels[1]);
+        radioOpcao3.setText(labels[2]);
 
-        if (relogin && bloquearScreenshot) {
-            radioOpcao3.setChecked(true);
-        } else if (relogin) {
-            radioOpcao2.setChecked(true);
-        } else {
-            radioOpcao1.setChecked(true);
+        RadioButton[] radios = new RadioButton[]{radioOpcao1, radioOpcao2, radioOpcao3};
+
+        int selecionado = 0;
+
+        for (int i = 0; i < valores.length; i++) {
+            if (valores[i].equals(valorAtual)) {
+                selecionado = i;
+                break;
+            }
         }
 
+        aplicarSelecaoUnica(radios, selecionado);
+
         View.OnClickListener selecionarUnico = v -> {
-            radioOpcao1.setChecked(v == radioOpcao1);
-            radioOpcao2.setChecked(v == radioOpcao2);
-            radioOpcao3.setChecked(v == radioOpcao3);
+            if (v == radioOpcao1) {
+                aplicarSelecaoUnica(radios, 0);
+            } else if (v == radioOpcao2) {
+                aplicarSelecaoUnica(radios, 1);
+            } else if (v == radioOpcao3) {
+                aplicarSelecaoUnica(radios, 2);
+            }
         };
 
         radioOpcao1.setOnClickListener(selecionarUnico);
@@ -419,35 +365,34 @@ public class ConfiguracoesActivity extends AppCompatActivity {
         radioOpcao3.setOnClickListener(selecionarUnico);
 
         new AlertDialog.Builder(this)
-                .setTitle("Segurança")
+                .setTitle(tituloDialog)
                 .setView(view)
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Salvar", (dialog, which) -> {
-                    boolean novoRelogin = false;
-                    boolean novoBloquearScreenshot = false;
-
-                    if (radioOpcao2.isChecked()) {
-                        novoRelogin = true;
-                    } else if (radioOpcao3.isChecked()) {
-                        novoRelogin = true;
-                        novoBloquearScreenshot = true;
-                    }
-
-                    getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                            .edit()
-                            .putBoolean(KEY_RELOGIN_APP, novoRelogin)
-                            .putBoolean(KEY_BLOQUEAR_SCREENSHOT, novoBloquearScreenshot)
-                            .apply();
-
-                    atualizarResumoConfiguracoes();
-                    Toast.makeText(this, "Preferências de segurança salvas.", Toast.LENGTH_SHORT).show();
+                    int indexSelecionado = obterIndiceSelecionado(radios);
+                    callback.onSelecionado(valores[indexSelecionado]);
                 })
                 .show();
     }
 
+    private void aplicarSelecaoUnica(RadioButton[] radios, int selecionado) {
+        for (int i = 0; i < radios.length; i++) {
+            radios[i].setChecked(i == selecionado);
+        }
+    }
+
+    private int obterIndiceSelecionado(RadioButton[] radios) {
+        for (int i = 0; i < radios.length; i++) {
+            if (radios[i].isChecked()) {
+                return i;
+            }
+        }
+
+        return 0;
+    }
+
     private String getIdiomaSelecionadoLabel() {
-        String idioma = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                .getString(KEY_IDIOMA, "pt-BR");
+        String idioma = prefs.getString(KEY_IDIOMA, "pt-BR");
 
         switch (idioma) {
             case "en":
@@ -461,8 +406,7 @@ public class ConfiguracoesActivity extends AppCompatActivity {
     }
 
     private String getNotificacoesSelecionadasLabel() {
-        String notificacoes = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                .getString(KEY_NOTIFICACOES, "todas");
+        String notificacoes = prefs.getString(KEY_NOTIFICACOES, "todas");
 
         switch (notificacoes) {
             case "importantes":
@@ -476,15 +420,12 @@ public class ConfiguracoesActivity extends AppCompatActivity {
     }
 
     private String getCidadeSelecionadaLabel() {
-        String cidade = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                .getString(KEY_CIDADE, "");
-
-        return cidade == null || cidade.trim().isEmpty() ? "Não definida" : cidade;
+        String cidade = prefs.getString(KEY_CIDADE, "");
+        return cidade == null || cidade.trim().isEmpty() ? "Não definida" : cidade.trim();
     }
 
     private String getAcessibilidadeSelecionadaLabel() {
-        String acessibilidade = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                .getString(KEY_ACESSIBILIDADE, "padrao");
+        String acessibilidade = prefs.getString(KEY_ACESSIBILIDADE, "padrao");
 
         switch (acessibilidade) {
             case "texto_ampliado":
@@ -498,27 +439,24 @@ public class ConfiguracoesActivity extends AppCompatActivity {
     }
 
     private String getPrivacidadeSelecionadaLabel() {
-        boolean perfilVisivel = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                .getBoolean(KEY_PERFIL_VISIVEL, true);
-        boolean mostrarEmail = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                .getBoolean(KEY_MOSTRAR_EMAIL, false);
+        boolean perfilVisivel = prefs.getBoolean(KEY_PERFIL_VISIVEL, true);
+        boolean mostrarEmail = prefs.getBoolean(KEY_MOSTRAR_EMAIL, false);
+        boolean agencia = isAgencia();
 
         if (!perfilVisivel) {
-            return "Perfil mais privado";
+            return agencia ? "Comercial mais privado" : "Perfil mais privado";
         }
 
         if (mostrarEmail) {
-            return "Perfil visível com e-mail";
+            return agencia ? "Comercial com e-mail" : "Perfil visível com e-mail";
         }
 
-        return "Perfil visível sem e-mail";
+        return agencia ? "Comercial sem e-mail" : "Perfil visível sem e-mail";
     }
 
     private String getSegurancaSelecionadaLabel() {
-        boolean relogin = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                .getBoolean(KEY_RELOGIN_APP, false);
-        boolean bloquearScreenshot = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                .getBoolean(KEY_BLOQUEAR_SCREENSHOT, false);
+        boolean relogin = prefs.getBoolean(KEY_RELOGIN_APP, false);
+        boolean bloquearScreenshot = prefs.getBoolean(KEY_BLOQUEAR_SCREENSHOT, false);
 
         if (relogin && bloquearScreenshot) {
             return "Máximo";
@@ -531,14 +469,63 @@ public class ConfiguracoesActivity extends AppCompatActivity {
         return "Padrão";
     }
 
-    private void aplicarModoImersivo() {
+    private String getValorPrivacidadeAtual() {
+        boolean perfilVisivel = prefs.getBoolean(KEY_PERFIL_VISIVEL, true);
+        boolean mostrarEmail = prefs.getBoolean(KEY_MOSTRAR_EMAIL, false);
+
+        if (!perfilVisivel) {
+            return "privado";
+        }
+
+        if (mostrarEmail) {
+            return "visivel_email";
+        }
+
+        return "visivel_sem_email";
+    }
+
+    private String getValorSegurancaAtual() {
+        boolean relogin = prefs.getBoolean(KEY_RELOGIN_APP, false);
+        boolean bloquearScreenshot = prefs.getBoolean(KEY_BLOQUEAR_SCREENSHOT, false);
+
+        if (relogin && bloquearScreenshot) {
+            return "maximo";
+        }
+
+        if (relogin) {
+            return "reforcado";
+        }
+
+        return "padrao";
+    }
+
+    private void aplicarProtecaoDeTela() {
+        boolean bloquearScreenshot = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
+                .getBoolean(KEY_BLOQUEAR_SCREENSHOT, false);
+
+        if (bloquearScreenshot) {
+            getWindow().setFlags(
+                    WindowManager.LayoutParams.FLAG_SECURE,
+                    WindowManager.LayoutParams.FLAG_SECURE
+            );
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
+    }
+
+    private void aplicarLayoutPadrao() {
         getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                        | View.SYSTEM_UI_FLAG_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         );
+    }
+
+    private boolean isAgencia() {
+        return sessionManager != null
+                && sessionManager.estaLogado()
+                && sessionManager.isContaAgencia();
+    }
+
+    private interface OpcaoSelecionadaCallback {
+        void onSelecionado(String valor);
     }
 }

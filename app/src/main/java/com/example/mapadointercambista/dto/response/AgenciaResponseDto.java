@@ -7,6 +7,7 @@ public class AgenciaResponseDto {
     private String cnpj;
     private String username;
     private String razaoSocial;
+    private String urlFotoPerfil;
 
     public String getEmail() {
         return email;
@@ -26,5 +27,9 @@ public class AgenciaResponseDto {
 
     public String getRazaoSocial() {
         return razaoSocial;
+    }
+
+    public String getUrlFotoPerfil() {
+        return urlFotoPerfil;
     }
 }

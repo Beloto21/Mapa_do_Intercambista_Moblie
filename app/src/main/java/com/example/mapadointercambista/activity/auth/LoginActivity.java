@@ -19,6 +19,7 @@ import com.example.mapadointercambista.BuildConfig;
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.activity.perfil.ContaActivity;
 import com.example.mapadointercambista.dto.request.LoginRequestDto;
+import com.example.mapadointercambista.dto.response.IntercambistaResponseDto;
 import com.example.mapadointercambista.dto.response.LoginResponseDto;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.network.ApiClient;
@@ -80,7 +81,11 @@ public class LoginActivity extends AppCompatActivity {
         credentialManager = CredentialManager.create(this);
         configurarLauncherCompletarPerfilGoogle();
 
-        botaoGoogleLogin.setOnClickListener(v -> iniciarLoginGoogle());
+        botaoGoogleLogin.setEnabled(false);
+        botaoGoogleLogin.setAlpha(0.55f);
+        botaoGoogleLogin.setOnClickListener(v ->
+                Toast.makeText(this, "Login com Google será integrado quando a API suportar esse login.", Toast.LENGTH_LONG).show()
+        );
 
         inputSenha.setFilters(new InputFilter[]{
                 new InputFilter.LengthFilter(32),
@@ -316,42 +321,121 @@ public class LoginActivity extends AppCompatActivity {
         apiService.login(request).enqueue(new Callback<LoginResponseDto>() {
             @Override
             public void onResponse(Call<LoginResponseDto> call, Response<LoginResponseDto> response) {
-                if (!isFinishing() && !isDestroyed()) {
-                    setLoading(false);
-                }
+                setLoading(false);
 
                 if (response.isSuccessful()
                         && response.body() != null
                         && response.body().getToken() != null
                         && !response.body().getToken().trim().isEmpty()) {
 
-                    sessionManager.salvarLoginApi(email, response.body().getToken(), DURACAO_TOKEN_API_MILLIS);
+                    String token = response.body().getToken().trim();
+
+                    sessionManager.salvarLoginApi(email, token, DURACAO_TOKEN_API_MILLIS);
                     inputSenha.setText("");
-                    Toast.makeText(LoginActivity.this, "Login realizado com sucesso!", Toast.LENGTH_SHORT).show();
-                    abrirConta();
+
+                    solicitarUsernameUsuario(sessionManager);
                     return;
                 }
 
                 inputSenha.setText("");
-                Toast.makeText(LoginActivity.this, "E-mail ou senha inválidos", Toast.LENGTH_SHORT).show();
+                Toast.makeText(LoginActivity.this, "E-mail ou senha inválidos.", Toast.LENGTH_SHORT).show();
             }
 
             @Override
             public void onFailure(Call<LoginResponseDto> call, Throwable t) {
-                if (!isFinishing() && !isDestroyed()) {
-                    setLoading(false);
-                }
-
-                if (sessionManager.fazerLogin(email, senha)) {
-                    inputSenha.setText("");
-                    Toast.makeText(LoginActivity.this, "API indisponível. Login local realizado.", Toast.LENGTH_SHORT).show();
-                    abrirConta();
-                } else {
-                    inputSenha.setText("");
-                    Toast.makeText(LoginActivity.this, "Falha ao conectar. Verifique sua conexão ou tente novamente.", Toast.LENGTH_LONG).show();
-                }
+                setLoading(false);
+                inputSenha.setText("");
+                Toast.makeText(
+                        LoginActivity.this,
+                        "Não foi possível conectar à API. Verifique sua internet e tente novamente.",
+                        Toast.LENGTH_LONG
+                ).show();
             }
         });
+    }
+
+    private void solicitarUsernameUsuario(SessionManager sessionManager) {
+        EditText inputUsername = new EditText(this);
+        inputUsername.setHint("Seu username");
+        inputUsername.setSingleLine(true);
+        inputUsername.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        inputUsername.setFilters(new InputFilter[]{new InputFilter.LengthFilter(30)});
+        inputUsername.setPadding(dpToPx(14), 0, dpToPx(14), 0);
+        inputUsername.setBackgroundResource(R.drawable.bg_input);
+
+        androidx.appcompat.app.AlertDialog dialog = new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Confirmar perfil")
+                .setMessage("Digite seu username cadastrado para carregar seu perfil.")
+                .setView(inputUsername)
+                .setCancelable(false)
+                .setPositiveButton("Continuar", null)
+                .setNegativeButton("Sair", (d, which) -> {
+                    sessionManager.logout();
+                    finish();
+                    TransitionHelper.slideBack(this);
+                })
+                .create();
+
+        dialog.setOnShowListener(d -> dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String username = normalizarUsername(inputUsername.getText().toString());
+
+            if (username.length() < 3 || !username.matches("^[a-z0-9._]+$")) {
+                inputUsername.setError("Digite um username válido");
+                inputUsername.requestFocus();
+                return;
+            }
+
+            buscarPerfilUsuario(sessionManager, username, dialog);
+        }));
+
+        dialog.show();
+    }
+
+    private void buscarPerfilUsuario(SessionManager sessionManager,
+                                     String username,
+                                     androidx.appcompat.app.AlertDialog dialog) {
+        dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+
+        ApiClient.getApiService(this).getIntercambista(username).enqueue(new Callback<IntercambistaResponseDto>() {
+            @Override
+            public void onResponse(Call<IntercambistaResponseDto> call, Response<IntercambistaResponseDto> response) {
+                dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+
+                if (!response.isSuccessful() || response.body() == null) {
+                    Toast.makeText(LoginActivity.this, "Usuário não encontrado para esse username.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+
+                IntercambistaResponseDto usuario = response.body();
+
+                sessionManager.salvarPerfilApi(
+                        usuario.getNome(),
+                        sessionManager.getEmailUsuario(),
+                        usuario.getUsername(),
+                        "",
+                        usuario.getIdade()
+                );
+
+                if (usuario.getUrlFotoPerfil() != null && !usuario.getUrlFotoPerfil().trim().isEmpty()) {
+                    sessionManager.salvarFotoUsuario(usuario.getUrlFotoPerfil());
+                }
+
+                dialog.dismiss();
+
+                Toast.makeText(LoginActivity.this, "Login realizado com sucesso!", Toast.LENGTH_SHORT).show();
+                abrirConta();
+            }
+
+            @Override
+            public void onFailure(Call<IntercambistaResponseDto> call, Throwable t) {
+                dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                Toast.makeText(LoginActivity.this, "Falha ao carregar dados do usuário.", Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private String normalizarUsername(String valor) {
+        return valor == null ? "" : valor.trim().toLowerCase();
     }
 
     private void abrirConta() {

@@ -12,6 +12,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -21,13 +22,15 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.activity.destinos.DestinosActivity;
 import com.example.mapadointercambista.adapter.pacote.PacoteAdapter;
+import com.example.mapadointercambista.dto.response.DestinoResponseDto;
 import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
-import com.example.mapadointercambista.model.pacote.PacoteRepository;
 import com.example.mapadointercambista.model.pacote.PacoteStorage;
 import com.example.mapadointercambista.navigation.NavigationHelper;
+import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.ui.decoration.GridSpacingItemDecoration;
 import com.example.mapadointercambista.util.AnimationUtils;
 import com.example.mapadointercambista.util.InputSecurityUtils;
+import com.example.mapadointercambista.util.PacoteApiMapper;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -38,7 +41,12 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
+
 public class PacotesActivity extends AppCompatActivity {
+
     public static final String EXTRA_DESTINO_ID = "destino_id";
     public static final String EXTRA_DESTINO_NOME = "destino_nome";
     private RecyclerView listaPacotes;
@@ -52,14 +60,16 @@ public class PacotesActivity extends AppCompatActivity {
     private TextView textoTituloVazioPacotes;
     private TextView textoDescricaoVazioPacotes;
     private View botaoVerDestinos;
-    private String filtroDestinoIdSelecionado = "";
     private TextView textoTituloTelaPacotes;
     private TextView textoDescricaoTelaPacotes;
+    private String filtroDestinoIdSelecionado = "";
     private String textoBuscaAtual = "";
     private String filtroPaisSelecionado = "Todos";
     private String filtroIdiomaSelecionado = "Todos";
     private String filtroTipoSelecionado = "Todos";
     private String filtroOrdenacaoSelecionado = "Melhor avaliação";
+
+    private boolean carregandoApi = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -143,7 +153,8 @@ public class PacotesActivity extends AppCompatActivity {
     private void configurarBusca() {
         barraPesquisaPacotes.addTextChangedListener(new TextWatcher() {
             @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
@@ -154,7 +165,8 @@ public class PacotesActivity extends AppCompatActivity {
             }
 
             @Override
-            public void afterTextChanged(Editable s) { }
+            public void afterTextChanged(Editable s) {
+            }
         });
     }
 
@@ -178,9 +190,205 @@ public class PacotesActivity extends AppCompatActivity {
     }
 
     private void carregarPacotes() {
+        if (carregandoApi) {
+            return;
+        }
+
+        carregandoApi = true;
+        setLoadingPacotes(true);
+
+        ApiClient.getApiService(this).getPacotes().enqueue(new Callback<List<DestinoResponseDto>>() {
+            @Override
+            public void onResponse(Call<List<DestinoResponseDto>> call,
+                                   Response<List<DestinoResponseDto>> response) {
+                carregandoApi = false;
+                setLoadingPacotes(false);
+
+                if (response.isSuccessful() && response.body() != null) {
+                    List<PacoteIntercambio> pacotesApi = PacoteApiMapper.mapearLista(response.body());
+                    List<PacoteIntercambio> pacotesMesclados = mesclarComDadosLocais(pacotesApi);
+
+                    pacotesOriginais.clear();
+                    pacotesOriginais.addAll(pacotesMesclados);
+
+                    aplicarFiltros();
+                    return;
+                }
+
+                carregarPacotesLocaisComoFallback();
+            }
+
+            @Override
+            public void onFailure(Call<List<DestinoResponseDto>> call, Throwable t) {
+                carregandoApi = false;
+                setLoadingPacotes(false);
+                carregarPacotesLocaisComoFallback();
+            }
+        });
+    }
+
+    private List<PacoteIntercambio> mesclarComDadosLocais(List<PacoteIntercambio> pacotesApi) {
+        List<PacoteIntercambio> resultado = new ArrayList<>();
+
+        if (pacotesApi == null) {
+            return resultado;
+        }
+
+        PacoteStorage storage = new PacoteStorage(this);
+
+        for (PacoteIntercambio pacoteApi : pacotesApi) {
+            if (pacoteApi == null || isBlank(pacoteApi.getId())) {
+                continue;
+            }
+
+            PacoteIntercambio pacoteLocal = storage.buscarPacotePorId(pacoteApi.getId());
+
+            if (pacoteLocal != null) {
+                aplicarDadosLocaisNoPacoteApi(pacoteApi, pacoteLocal);
+            }
+
+            resultado.add(pacoteApi);
+        }
+
+        adicionarPacotesLocaisQueAindaNaoVieramDaApi(resultado, storage);
+
+        return resultado;
+    }
+
+    private void aplicarDadosLocaisNoPacoteApi(PacoteIntercambio pacoteApi,
+                                               PacoteIntercambio pacoteLocal) {
+        if (pacoteApi == null || pacoteLocal == null) {
+            return;
+        }
+
+        if (isBlank(pacoteApi.getTitulo()) && !isBlank(pacoteLocal.getTitulo())) {
+            pacoteApi.setTitulo(pacoteLocal.getTitulo());
+        }
+
+        if (isBlank(pacoteApi.getPais()) && !isBlank(pacoteLocal.getPais())) {
+            pacoteApi.setPais(pacoteLocal.getPais());
+        }
+
+        if (isBlank(pacoteApi.getCidade()) && !isBlank(pacoteLocal.getCidade())) {
+            pacoteApi.setCidade(pacoteLocal.getCidade());
+        }
+
+        if (isBlank(pacoteApi.getDestinoId()) && !isBlank(pacoteLocal.getDestinoId())) {
+            pacoteApi.setDestinoId(pacoteLocal.getDestinoId());
+        }
+
+        if (isBlank(pacoteApi.getIdioma()) && !isBlank(pacoteLocal.getIdioma())) {
+            pacoteApi.setIdioma(pacoteLocal.getIdioma());
+        }
+
+        if (isBlank(pacoteApi.getTipoPrograma()) && !isBlank(pacoteLocal.getTipoPrograma())) {
+            pacoteApi.setTipoPrograma(pacoteLocal.getTipoPrograma());
+        }
+
+        if (isBlank(pacoteApi.getDuracao()) && !isBlank(pacoteLocal.getDuracao())) {
+            pacoteApi.setDuracao(pacoteLocal.getDuracao());
+        }
+
+        if (isBlank(pacoteApi.getImagemUri()) && !isBlank(pacoteLocal.getImagemUri())) {
+            pacoteApi.setImagemUri(pacoteLocal.getImagemUri());
+        }
+
+        if (isBlank(pacoteApi.getPrecoFormatado()) && !isBlank(pacoteLocal.getPrecoFormatado())) {
+            pacoteApi.setPrecoFormatado(pacoteLocal.getPrecoFormatado());
+        }
+
+        if (isBlank(pacoteApi.getDescricao()) && !isBlank(pacoteLocal.getDescricao())) {
+            pacoteApi.setDescricao(pacoteLocal.getDescricao());
+        }
+
+        if (isBlank(pacoteApi.getAgenciaNome()) && !isBlank(pacoteLocal.getAgenciaNome())) {
+            pacoteApi.setAgenciaNome(pacoteLocal.getAgenciaNome());
+        }
+
+        if (isBlank(pacoteApi.getAgenciaUsername()) && !isBlank(pacoteLocal.getAgenciaUsername())) {
+            pacoteApi.setAgenciaUsername(pacoteLocal.getAgenciaUsername());
+        }
+
+        if (isBlank(pacoteApi.getAgenciaEmail()) && !isBlank(pacoteLocal.getAgenciaEmail())) {
+            pacoteApi.setAgenciaEmail(pacoteLocal.getAgenciaEmail());
+        }
+
+        pacoteApi.setAtivo(pacoteLocal.isAtivo());
+        pacoteApi.setVisualizacoes(Math.max(pacoteApi.getVisualizacoes(), pacoteLocal.getVisualizacoes()));
+
+        if (pacoteLocal.getListaAvaliacoes() != null && !pacoteLocal.getListaAvaliacoes().isEmpty()) {
+            pacoteApi.setListaAvaliacoes(pacoteLocal.getListaAvaliacoes());
+        }
+    }
+
+    private void adicionarPacotesLocaisQueAindaNaoVieramDaApi(List<PacoteIntercambio> resultado,
+                                                              PacoteStorage storage) {
+        List<PacoteIntercambio> locais = storage.carregarPacotes();
+
+        for (PacoteIntercambio pacoteLocal : locais) {
+            if (pacoteLocal == null || isBlank(pacoteLocal.getId())) {
+                continue;
+            }
+
+            if (!pacoteLocal.getId().startsWith("pacote_")) {
+                continue;
+            }
+
+            if (!pacoteExisteNaLista(resultado, pacoteLocal.getId())) {
+                resultado.add(pacoteLocal);
+            }
+        }
+    }
+
+    private boolean pacoteExisteNaLista(List<PacoteIntercambio> lista, String id) {
+        if (lista == null || isBlank(id)) {
+            return false;
+        }
+
+        for (PacoteIntercambio pacote : lista) {
+            if (pacote != null
+                    && pacote.getId() != null
+                    && pacote.getId().equalsIgnoreCase(id)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void setLoadingPacotes(boolean loading) {
+        if (barraPesquisaPacotes != null) {
+            barraPesquisaPacotes.setEnabled(!loading);
+            barraPesquisaPacotes.setAlpha(loading ? 0.65f : 1f);
+        }
+
+        if (iconeFiltroPacotes != null) {
+            iconeFiltroPacotes.setEnabled(!loading);
+            iconeFiltroPacotes.setAlpha(loading ? 0.45f : 1f);
+        }
+
+        if (loading && textoResultadosPacotes != null) {
+            textoResultadosPacotes.setText("Carregando pacotes...");
+        }
+    }
+
+    private boolean isBlank(String valor) {
+        return valor == null || valor.trim().isEmpty();
+    }
+
+    private void carregarPacotesLocaisComoFallback() {
         pacotesOriginais.clear();
         pacotesOriginais.addAll(new PacoteStorage(this).carregarPacotes());
+
         aplicarFiltros();
+
+        if (!pacotesOriginais.isEmpty()) {
+            Toast.makeText(
+                    this,
+                    "Não foi possível carregar a API. Exibindo pacotes salvos no app.",
+                    Toast.LENGTH_SHORT
+            ).show();
+        }
     }
 
     private void aplicarFiltros() {
@@ -189,6 +397,13 @@ public class PacotesActivity extends AppCompatActivity {
         pacotesExibidos.clear();
 
         for (PacoteIntercambio pacote : pacotesOriginais) {
+            if (pacote == null) {
+                continue;
+            }
+            if (!pacote.isAtivo()) {
+                continue;
+            }
+
             String titulo = textoSeguro(pacote.getTitulo()).toLowerCase();
             String pais = textoSeguro(pacote.getPais()).toLowerCase();
             String destinoId = textoSeguro(pacote.getDestinoId());
@@ -226,6 +441,13 @@ public class PacotesActivity extends AppCompatActivity {
             }
         }
 
+        ordenarPacotes();
+        adapter.notifyDataSetChanged();
+        atualizarResultados();
+        atualizarEstadoVazio();
+    }
+
+    private void ordenarPacotes() {
         switch (filtroOrdenacaoSelecionado) {
             case "Menor preço":
                 Collections.sort(pacotesExibidos, (a, b) ->
@@ -246,10 +468,6 @@ public class PacotesActivity extends AppCompatActivity {
                 );
                 break;
         }
-
-        adapter.notifyDataSetChanged();
-        atualizarResultados();
-        atualizarEstadoVazio();
     }
 
     private void atualizarResultados() {
@@ -339,7 +557,7 @@ public class PacotesActivity extends AppCompatActivity {
         unicos.add("Todos");
 
         for (PacoteIntercambio pacote : pacotesOriginais) {
-            if (pacote.getPais() != null && !pacote.getPais().trim().isEmpty()) {
+            if (pacote != null && pacote.getPais() != null && !pacote.getPais().trim().isEmpty()) {
                 unicos.add(pacote.getPais());
             }
         }
@@ -352,7 +570,7 @@ public class PacotesActivity extends AppCompatActivity {
         unicos.add("Todos");
 
         for (PacoteIntercambio pacote : pacotesOriginais) {
-            if (pacote.getIdioma() != null && !pacote.getIdioma().trim().isEmpty()) {
+            if (pacote != null && pacote.getIdioma() != null && !pacote.getIdioma().trim().isEmpty()) {
                 unicos.add(pacote.getIdioma());
             }
         }
@@ -365,7 +583,7 @@ public class PacotesActivity extends AppCompatActivity {
         unicos.add("Todos");
 
         for (PacoteIntercambio pacote : pacotesOriginais) {
-            if (pacote.getTipoPrograma() != null && !pacote.getTipoPrograma().trim().isEmpty()) {
+            if (pacote != null && pacote.getTipoPrograma() != null && !pacote.getTipoPrograma().trim().isEmpty()) {
                 unicos.add(pacote.getTipoPrograma());
             }
         }
@@ -405,12 +623,7 @@ public class PacotesActivity extends AppCompatActivity {
 
     private void aplicarModoImersivo() {
         getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                        | View.SYSTEM_UI_FLAG_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         );
     }
 }

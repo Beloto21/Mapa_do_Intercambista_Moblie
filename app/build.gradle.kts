@@ -22,12 +22,12 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://apimapaintercambista.tech/\"")
             buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"1090947788749-ujae9br6b670aa5uepkd3j58hgs9iuum.apps.googleusercontent.com\"")
         }
 
         release {
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://apimapaintercambista.tech/\"")
             buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"1090947788749-ujae9br6b670aa5uepkd3j58hgs9iuum.apps.googleusercontent.com\"")
             isMinifyEnabled = true
             isShrinkResources = true
@@ -42,6 +42,7 @@ android {
 
 dependencies {
     implementation("com.google.android.material:material:1.11.0")
+    implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
     implementation("com.google.code.gson:gson:2.10.1")
 
     implementation("com.squareup.retrofit2:retrofit:2.9.0")

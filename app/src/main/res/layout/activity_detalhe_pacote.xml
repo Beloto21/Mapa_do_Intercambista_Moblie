@@ -7,7 +7,10 @@
     android:layout_height="match_parent"
     android:background="@color/background_secondary">
 
-    <include layout="@layout/menu_superior" />
+    <include
+        layout="@layout/menu_superior"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
 
     <androidx.core.widget.NestedScrollView
         android:id="@+id/scrollDetalhePacote"
@@ -229,54 +232,6 @@
                             android:textStyle="bold"
                             app:backgroundTint="@color/color_primary"
                             app:cornerRadius="16dp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/secaoAcoesDonoPacote"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:orientation="vertical"
-                        android:visibility="gone">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/botaoEditarPacoteDetalhe"
-                            android:layout_width="match_parent"
-                            android:layout_height="52dp"
-                            android:text="Editar pacote"
-                            android:textAllCaps="false"
-                            android:textColor="@color/text_on_primary"
-                            android:textStyle="bold"
-                            app:backgroundTint="@color/brand_blue"
-                            app:cornerRadius="16dp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/botaoAlterarStatusPacoteDetalhe"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                            android:layout_width="match_parent"
-                            android:layout_height="52dp"
-                            android:layout_marginTop="10dp"
-                            android:text="Desativar pacote"
-                            android:textAllCaps="false"
-                            android:textColor="@color/brand_blue"
-                            android:textStyle="bold"
-                            app:cornerRadius="16dp"
-                            app:strokeColor="@color/brand_blue"
-                            app:strokeWidth="1dp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/botaoExcluirPacoteDetalhe"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                            android:layout_width="match_parent"
-                            android:layout_height="52dp"
-                            android:layout_marginTop="10dp"
-                            android:text="Excluir pacote"
-                            android:textAllCaps="false"
-                            android:textColor="@color/red_dislike_active"
-                            android:textStyle="bold"
-                            app:cornerRadius="16dp"
-                            app:strokeColor="@color/red_dislike"
-                            app:strokeWidth="1dp" />
                     </LinearLayout>
 
                 </LinearLayout>
@@ -551,6 +506,10 @@
 
     </androidx.core.widget.NestedScrollView>
 
-    <include layout="@layout/menu_inferior" />
+    <include
+        layout="@layout/menu_inferior"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

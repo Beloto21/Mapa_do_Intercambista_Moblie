@@ -11,11 +11,13 @@ import android.widget.ScrollView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.activity.agencia.HomeAgenciaActivity;
 import com.example.mapadointercambista.dto.request.LoginRequestDto;
+import com.example.mapadointercambista.dto.response.AgenciaResponseDto;
 import com.example.mapadointercambista.dto.response.LoginResponseDto;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.network.ApiClient;
@@ -67,8 +69,6 @@ public class LoginAgenciaActivity extends AppCompatActivity {
                 new FiltroSenha()
         });
 
-        // configurarScrollCampoSenha(inputSenha, scrollLogin);
-
         iconeOlho.setOnClickListener(v -> alternarVisibilidadeSenha());
 
         findViewById(R.id.botaoVoltarLoginAgencia).setOnClickListener(v -> {
@@ -81,36 +81,7 @@ public class LoginAgenciaActivity extends AppCompatActivity {
             TransitionHelper.slideForward(this);
         });
 
-        botaoEntrar.setOnClickListener(v -> {
-            String email = inputEmail.getText().toString().trim();
-            String senha = inputSenha.getText().toString();
-
-            if (email.isEmpty()) {
-                inputEmail.setError("Digite o e-mail da agência");
-                inputEmail.requestFocus();
-                return;
-            }
-
-            if (!EmailUtils.emailValido(email)) {
-                inputEmail.setError("Digite um e-mail válido");
-                inputEmail.requestFocus();
-                return;
-            }
-
-            if (senha.isEmpty()) {
-                Toast.makeText(this, "Digite a senha", Toast.LENGTH_SHORT).show();
-                inputSenha.requestFocus();
-                return;
-            }
-
-            if (!SenhaUtils.contemApenasCaracteresPermitidos(senha)) {
-                Toast.makeText(this, "A senha contém caracteres inválidos", Toast.LENGTH_SHORT).show();
-                inputSenha.requestFocus();
-                return;
-            }
-
-            tentarLoginApiAgencia(email, senha);
-        });
+        botaoEntrar.setOnClickListener(v -> validarELogar());
     }
 
     @Override
@@ -119,12 +90,35 @@ public class LoginAgenciaActivity extends AppCompatActivity {
         aplicarModoImersivo();
     }
 
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) {
-            aplicarModoImersivo();
+    private void validarELogar() {
+        String email = inputEmail.getText().toString().trim().toLowerCase();
+        String senha = inputSenha.getText().toString();
+
+        if (email.isEmpty()) {
+            inputEmail.setError("Digite o e-mail da agência");
+            inputEmail.requestFocus();
+            return;
         }
+
+        if (!EmailUtils.emailValido(email)) {
+            inputEmail.setError("Digite um e-mail válido");
+            inputEmail.requestFocus();
+            return;
+        }
+
+        if (senha.isEmpty()) {
+            Toast.makeText(this, "Digite a senha", Toast.LENGTH_SHORT).show();
+            inputSenha.requestFocus();
+            return;
+        }
+
+        if (!SenhaUtils.contemApenasCaracteresPermitidos(senha)) {
+            Toast.makeText(this, "A senha contém caracteres inválidos", Toast.LENGTH_SHORT).show();
+            inputSenha.requestFocus();
+            return;
+        }
+
+        tentarLoginApiAgencia(email, senha);
     }
 
     private void tentarLoginApiAgencia(String email, String senha) {
@@ -137,66 +131,111 @@ public class LoginAgenciaActivity extends AppCompatActivity {
         apiService.login(request).enqueue(new Callback<LoginResponseDto>() {
             @Override
             public void onResponse(Call<LoginResponseDto> call, Response<LoginResponseDto> response) {
-                if (!isFinishing() && !isDestroyed()) {
-                    setLoading(false);
-                }
+                setLoading(false);
 
                 if (response.isSuccessful()
                         && response.body() != null
                         && response.body().getToken() != null
                         && !response.body().getToken().trim().isEmpty()) {
 
-                    sessionManager.salvarLoginApiAgencia(email, response.body().getToken(), DURACAO_TOKEN_API_MILLIS);
+                    String token = response.body().getToken().trim();
 
+                    sessionManager.salvarLoginApiAgencia(email, token, DURACAO_TOKEN_API_MILLIS);
                     inputSenha.setText("");
-                    Toast.makeText(LoginAgenciaActivity.this, "Login da agência realizado com sucesso!", Toast.LENGTH_SHORT).show();
-                    abrirContaAgencia();
+
+                    solicitarUsernameAgencia(sessionManager);
                     return;
                 }
 
-                tentarLoginLocalAgencia(
-                        sessionManager,
-                        email,
-                        senha,
-                        "E-mail ou senha inválidos."
-                );
+                inputSenha.setText("");
+                Toast.makeText(LoginAgenciaActivity.this, "E-mail ou senha inválidos.", Toast.LENGTH_LONG).show();
             }
 
             @Override
             public void onFailure(Call<LoginResponseDto> call, Throwable t) {
-                if (!isFinishing() && !isDestroyed()) {
-                    setLoading(false);
-                }
-
-                tentarLoginLocalAgencia(
-                        sessionManager,
-                        email,
-                        senha,
-                        "Falha ao conectar. Verifique sua conexão ou tente novamente."
-                );
+                setLoading(false);
+                inputSenha.setText("");
+                Toast.makeText(
+                        LoginAgenciaActivity.this,
+                        "Não foi possível conectar à API. Verifique sua internet e tente novamente.",
+                        Toast.LENGTH_LONG
+                ).show();
             }
         });
     }
 
-    private void tentarLoginLocalAgencia(SessionManager sessionManager,
-                                         String email,
-                                         String senha,
-                                         String mensagemErro) {
-        if (sessionManager.fazerLoginAgenciaLocal(email, senha)) {
-            inputSenha.setText("");
+    private void solicitarUsernameAgencia(SessionManager sessionManager) {
+        EditText inputUsername = new EditText(this);
+        inputUsername.setHint("Username da agência");
+        inputUsername.setSingleLine(true);
+        inputUsername.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        inputUsername.setFilters(new InputFilter[]{new InputFilter.LengthFilter(30)});
+        inputUsername.setPadding(dpToPx(14), 0, dpToPx(14), 0);
+        inputUsername.setBackgroundResource(R.drawable.bg_input);
 
-            Toast.makeText(
-                    LoginAgenciaActivity.this,
-                    "API indisponível. Login local da agência realizado.",
-                    Toast.LENGTH_SHORT
-            ).show();
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Confirmar agência")
+                .setMessage("Digite o username cadastrado da sua agência para carregar o perfil.")
+                .setView(inputUsername)
+                .setCancelable(false)
+                .setPositiveButton("Continuar", null)
+                .setNegativeButton("Sair", (d, which) -> {
+                    sessionManager.logout();
+                    finish();
+                    TransitionHelper.slideBack(this);
+                })
+                .create();
 
-            abrirContaAgencia();
-            return;
-        }
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String username = normalizarUsername(inputUsername.getText().toString());
 
-        inputSenha.setText("");
-        Toast.makeText(LoginAgenciaActivity.this, mensagemErro, Toast.LENGTH_LONG).show();
+            if (username.length() < 3 || !username.matches("^[a-z0-9._]+$")) {
+                inputUsername.setError("Digite um username válido");
+                inputUsername.requestFocus();
+                return;
+            }
+
+            buscarPerfilAgencia(sessionManager, username, dialog);
+        }));
+
+        dialog.show();
+    }
+
+    private void buscarPerfilAgencia(SessionManager sessionManager, String username, AlertDialog dialog) {
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+
+        ApiClient.getApiService(this).getAgencia(username).enqueue(new Callback<AgenciaResponseDto>() {
+            @Override
+            public void onResponse(Call<AgenciaResponseDto> call, Response<AgenciaResponseDto> response) {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+
+                if (!response.isSuccessful() || response.body() == null) {
+                    Toast.makeText(LoginAgenciaActivity.this, "Agência não encontrada para esse username.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+
+                AgenciaResponseDto agencia = response.body();
+
+                sessionManager.salvarPerfilAgenciaApi(
+                        agencia.getEmail(),
+                        agencia.getUsername(),
+                        agencia.getNomeFantasia(),
+                        agencia.getRazaoSocial(),
+                        agencia.getCnpj()
+                );
+
+                dialog.dismiss();
+
+                Toast.makeText(LoginAgenciaActivity.this, "Login da agência realizado com sucesso!", Toast.LENGTH_SHORT).show();
+                abrirContaAgencia();
+            }
+
+            @Override
+            public void onFailure(Call<AgenciaResponseDto> call, Throwable t) {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                Toast.makeText(LoginAgenciaActivity.this, "Falha ao carregar dados da agência.", Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void abrirContaAgencia() {
@@ -204,18 +243,6 @@ public class LoginAgenciaActivity extends AppCompatActivity {
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(intent);
         finish();
-    }
-
-    private void configurarScrollCampoSenha(EditText campo, ScrollView scrollView) {
-        campo.setOnFocusChangeListener((v, hasFocus) -> {
-            if (hasFocus) {
-                scrollView.postDelayed(() -> scrollView.smoothScrollTo(0, v.getBottom() + dpToPx(140)), 180);
-            }
-        });
-
-        campo.setOnClickListener(v ->
-                scrollView.postDelayed(() -> scrollView.smoothScrollTo(0, v.getBottom() + dpToPx(140)), 180)
-        );
     }
 
     private void alternarVisibilidadeSenha() {
@@ -233,11 +260,17 @@ public class LoginAgenciaActivity extends AppCompatActivity {
     }
 
     private void setLoading(boolean loading) {
+        if (isFinishing() || isDestroyed()) return;
+
         botaoEntrar.setEnabled(!loading);
         botaoEntrar.setText(loading ? "Entrando..." : "Entrar");
         inputEmail.setEnabled(!loading);
         inputSenha.setEnabled(!loading);
         iconeOlho.setEnabled(!loading);
+    }
+
+    private String normalizarUsername(String valor) {
+        return valor == null ? "" : valor.trim().toLowerCase();
     }
 
     private int dpToPx(int dp) {

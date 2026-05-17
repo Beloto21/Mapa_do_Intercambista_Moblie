@@ -15,6 +15,7 @@ public class PacoteIntercambio implements Serializable {
     private String tipoPrograma;
     private String duracao;
     private String agenciaNome;
+    private String agenciaFotoUri;
     private String imagemNome;
     private String imagemUri;
     private String precoFormatado;
@@ -175,7 +176,13 @@ public class PacoteIntercambio implements Serializable {
     public String getIdioma() {
         return idioma;
     }
+    public String getAgenciaFotoUri() {
+        return agenciaFotoUri != null ? agenciaFotoUri : "";
+    }
 
+    public void setAgenciaFotoUri(String agenciaFotoUri) {
+        this.agenciaFotoUri = agenciaFotoUri;
+    }
     public String getTipoPrograma() {
         return tipoPrograma;
     }

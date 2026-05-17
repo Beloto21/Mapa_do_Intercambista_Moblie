@@ -52,6 +52,7 @@ public final class PacoteApiMapper {
         String nomeAgencia = agencia != null ? sanitizar(agencia.getNomeFantasia()) : "Agência parceira";
         String usernameAgencia = agencia != null ? sanitizar(agencia.getUsername()) : "";
         String emailAgencia = agencia != null ? sanitizar(agencia.getEmail()) : "";
+        String fotoAgencia = agencia != null ? normalizarUrlArquivoApi(agencia.getUrlFotoPerfil()) : "";
 
         String tipoPrograma = sanitizar(response.getTipoPrograma());
 
@@ -84,6 +85,7 @@ public final class PacoteApiMapper {
 
         pacote.setImagemUri(normalizarUrlArquivoApi(response.getUrlFoto()));
         pacote.setVisualizacoes(0);
+        pacote.setAgenciaFotoUri(fotoAgencia);
 
         return pacote;
     }

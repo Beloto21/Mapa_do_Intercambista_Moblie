@@ -26,6 +26,7 @@ import com.example.mapadointercambista.model.pacote.PacoteStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.network.ApiClient;
+import com.example.mapadointercambista.util.AgenciaImageUtils;
 import com.example.mapadointercambista.util.AnimationUtils;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.PacoteApiMapper;
@@ -65,7 +66,10 @@ public class DetalhePacoteActivity extends AppCompatActivity {
     private TextView textoStatusPacoteDetalhe;
 
     private RatingBar ratingPacoteDetalhe;
-
+    private View cardAgenciaPacoteDetalhe;
+    private ImageView imagemAgenciaPacoteDetalhe;
+    private TextView textoNomeAgenciaPacoteDetalhe;
+    private TextView textoUsernameAgenciaPacoteDetalhe;
     private MaterialButton botaoTenhoInteressePacote;
     private MaterialButton botaoVerDestinoRelacionado;
     private MaterialButton botaoAvaliarPacote;
@@ -136,7 +140,10 @@ public class DetalhePacoteActivity extends AppCompatActivity {
     private void inicializarViews() {
         imagemPacoteDetalhe = findViewById(R.id.imagemPacoteDetalhe);
         botaoVoltarDetalhePacote = findViewById(R.id.botaoVoltarDetalhePacote);
-
+        cardAgenciaPacoteDetalhe = findViewById(R.id.cardAgenciaPacoteDetalhe);
+        imagemAgenciaPacoteDetalhe = findViewById(R.id.imagemAgenciaPacoteDetalhe);
+        textoNomeAgenciaPacoteDetalhe = findViewById(R.id.textoNomeAgenciaPacoteDetalhe);
+        textoUsernameAgenciaPacoteDetalhe = findViewById(R.id.textoUsernameAgenciaPacoteDetalhe);
         textoTituloPacoteDetalhe = findViewById(R.id.textoTituloPacoteDetalhe);
         textoLocalPacoteDetalhe = findViewById(R.id.textoLocalPacoteDetalhe);
         textoAgenciaPacoteDetalhe = findViewById(R.id.textoAgenciaPacoteDetalhe);
@@ -287,6 +294,10 @@ public class DetalhePacoteActivity extends AppCompatActivity {
             destino.setAgenciaEmail(origem.getAgenciaEmail());
         }
 
+        if (isBlank(destino.getAgenciaFotoUri()) && !isBlank(origem.getAgenciaFotoUri())) {
+            destino.setAgenciaFotoUri(origem.getAgenciaFotoUri());
+        }
+
         if (isBlank(destino.getImagemUri()) && !isBlank(origem.getImagemUri())) {
             destino.setImagemUri(origem.getImagemUri());
         }
@@ -381,6 +392,8 @@ public class DetalhePacoteActivity extends AppCompatActivity {
                 "Descrição do pacote indisponível no momento."
         ));
 
+        preencherDadosAgenciaDoPacote();
+
         if (botaoVerDestinoRelacionado != null) {
             botaoVerDestinoRelacionado.setVisibility(View.GONE);
         }
@@ -397,6 +410,53 @@ public class DetalhePacoteActivity extends AppCompatActivity {
         textoStatusPacoteDetalhe.setText(pacoteAtual.isAtivo() ? "Ativo" : "Indisponível");
 
         configurarVisibilidadeAcoesPorPerfil();
+    }
+
+    private void preencherDadosAgenciaDoPacote() {
+        if (pacoteAtual == null) {
+            return;
+        }
+
+        String nomeAgencia = textoSeguro(
+                pacoteAtual.getAgenciaNome(),
+                "Agência parceira"
+        );
+
+        String usernameAgencia = textoSeguro(
+                pacoteAtual.getAgenciaUsername(),
+                ""
+        );
+
+        textoNomeAgenciaPacoteDetalhe.setText(nomeAgencia);
+
+        if (usernameAgencia.isEmpty()) {
+            textoUsernameAgenciaPacoteDetalhe.setText("Perfil da agência");
+        } else {
+            textoUsernameAgenciaPacoteDetalhe.setText("@" + usernameAgencia);
+        }
+
+        AgenciaImageUtils.carregarImagemAgencia(
+                this,
+                imagemAgenciaPacoteDetalhe,
+                pacoteAtual.getAgenciaFotoUri()
+        );
+
+        cardAgenciaPacoteDetalhe.setOnClickListener(v -> {
+            AnimationUtils.playBounce(v);
+
+            if (usernameAgencia.isEmpty()) {
+                Toast.makeText(this, "Perfil da agência indisponível no momento.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            Toast.makeText(
+                    this,
+                    "Perfil público da agência em breve: @" + usernameAgencia,
+                    Toast.LENGTH_SHORT
+            ).show();
+        });
+
+        AnimationUtils.applyPressAnimation(cardAgenciaPacoteDetalhe);
     }
 
     private void configurarVisibilidadeAcoesPorPerfil() {

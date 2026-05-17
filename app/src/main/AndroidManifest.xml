@@ -15,6 +15,9 @@
         android:theme="@style/Theme.MapaDoIntercambista"
         android:usesCleartextTraffic="false">
         <activity
+            android:name=".activity.agencia.AgenciaPublicaActivity"
+            android:exported="false" />
+        <activity
             android:name=".activity.agencia.CriarPacoteAgenciaActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize|stateHidden" />
@@ -41,7 +44,6 @@
             android:name=".activity.auth.CadastroAgenciaActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize|stateHidden" />
-
         <activity
             android:name=".activity.auth.LoginAgenciaActivity"
             android:exported="false"

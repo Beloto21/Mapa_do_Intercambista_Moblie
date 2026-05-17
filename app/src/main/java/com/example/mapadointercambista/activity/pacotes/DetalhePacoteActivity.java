@@ -17,7 +17,9 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.mapadointercambista.R;
+import com.example.mapadointercambista.activity.agencia.AgenciaPublicaActivity;
 import com.example.mapadointercambista.activity.agencia.CriarPacoteAgenciaActivity;
+import com.example.mapadointercambista.activity.agencia.HomeAgenciaActivity;
 import com.example.mapadointercambista.adapter.pacote.AvaliacaoPacoteAdapter;
 import com.example.mapadointercambista.dto.response.DestinoResponseDto;
 import com.example.mapadointercambista.model.pacote.AvaliacaoPacote;
@@ -66,10 +68,12 @@ public class DetalhePacoteActivity extends AppCompatActivity {
     private TextView textoStatusPacoteDetalhe;
 
     private RatingBar ratingPacoteDetalhe;
+
     private View cardAgenciaPacoteDetalhe;
     private ImageView imagemAgenciaPacoteDetalhe;
     private TextView textoNomeAgenciaPacoteDetalhe;
     private TextView textoUsernameAgenciaPacoteDetalhe;
+
     private MaterialButton botaoTenhoInteressePacote;
     private MaterialButton botaoVerDestinoRelacionado;
     private MaterialButton botaoAvaliarPacote;
@@ -140,10 +144,12 @@ public class DetalhePacoteActivity extends AppCompatActivity {
     private void inicializarViews() {
         imagemPacoteDetalhe = findViewById(R.id.imagemPacoteDetalhe);
         botaoVoltarDetalhePacote = findViewById(R.id.botaoVoltarDetalhePacote);
+
         cardAgenciaPacoteDetalhe = findViewById(R.id.cardAgenciaPacoteDetalhe);
         imagemAgenciaPacoteDetalhe = findViewById(R.id.imagemAgenciaPacoteDetalhe);
         textoNomeAgenciaPacoteDetalhe = findViewById(R.id.textoNomeAgenciaPacoteDetalhe);
         textoUsernameAgenciaPacoteDetalhe = findViewById(R.id.textoUsernameAgenciaPacoteDetalhe);
+
         textoTituloPacoteDetalhe = findViewById(R.id.textoTituloPacoteDetalhe);
         textoLocalPacoteDetalhe = findViewById(R.id.textoLocalPacoteDetalhe);
         textoAgenciaPacoteDetalhe = findViewById(R.id.textoAgenciaPacoteDetalhe);
@@ -217,6 +223,7 @@ public class DetalhePacoteActivity extends AppCompatActivity {
                         aplicarDadosEnriquecidos(pacoteApi, pacoteAtual);
 
                         PacoteIntercambio pacoteLocal = pacoteStorage.buscarPacotePorId(pacoteApi.getId());
+
                         if (pacoteLocal != null) {
                             aplicarDadosEnriquecidos(pacoteApi, pacoteLocal);
                         }
@@ -427,9 +434,15 @@ public class DetalhePacoteActivity extends AppCompatActivity {
                 ""
         );
 
+        boolean agenciaLogada = sessionManager.estaLogado() && sessionManager.isContaAgencia();
+        boolean propriaAgencia = agenciaLogada
+                && PacoteSecurityUtils.pacotePertenceAgenciaLogada(pacoteAtual, sessionManager);
+
         textoNomeAgenciaPacoteDetalhe.setText(nomeAgencia);
 
-        if (usernameAgencia.isEmpty()) {
+        if (propriaAgencia) {
+            textoUsernameAgenciaPacoteDetalhe.setText("Seu painel da agência");
+        } else if (usernameAgencia.isEmpty()) {
             textoUsernameAgenciaPacoteDetalhe.setText("Perfil da agência");
         } else {
             textoUsernameAgenciaPacoteDetalhe.setText("@" + usernameAgencia);
@@ -449,11 +462,22 @@ public class DetalhePacoteActivity extends AppCompatActivity {
                 return;
             }
 
-            Toast.makeText(
-                    this,
-                    "Perfil público da agência em breve: @" + usernameAgencia,
-                    Toast.LENGTH_SHORT
-            ).show();
+            if (propriaAgencia) {
+                Intent intent = new Intent(this, HomeAgenciaActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                startActivity(intent);
+                TransitionHelper.slideForward(this);
+                return;
+            }
+
+            Intent intent = new Intent(this, AgenciaPublicaActivity.class);
+            intent.putExtra(AgenciaPublicaActivity.EXTRA_AGENCIA_USERNAME, usernameAgencia);
+            intent.putExtra(AgenciaPublicaActivity.EXTRA_AGENCIA_NOME, pacoteAtual.getAgenciaNome());
+            intent.putExtra(AgenciaPublicaActivity.EXTRA_AGENCIA_EMAIL, pacoteAtual.getAgenciaEmail());
+            intent.putExtra(AgenciaPublicaActivity.EXTRA_AGENCIA_FOTO, pacoteAtual.getAgenciaFotoUri());
+
+            startActivity(intent);
+            TransitionHelper.slideForward(this);
         });
 
         AnimationUtils.applyPressAnimation(cardAgenciaPacoteDetalhe);

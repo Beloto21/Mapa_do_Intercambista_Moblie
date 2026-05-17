@@ -13,12 +13,10 @@ public class PostForum implements Serializable {
     private String autorNome;
     private String autorEmail;
     private String autorFotoUri;
-
     private String titulo;
     private String mensagem;
     private String imagemUri;
     private long criadoEm;
-
     private List<String> usuariosLike;
     private List<String> usuariosDislike;
     private List<RespostaForum> respostas;

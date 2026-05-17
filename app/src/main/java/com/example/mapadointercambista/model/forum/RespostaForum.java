@@ -15,11 +15,9 @@ public class RespostaForum implements Serializable {
     private String autorFotoUri;
     private String mensagem;
     private long criadoEm;
-
     private int nivel;
     private boolean visivel;
     private boolean temRespostas;
-
     private List<String> usuariosLike;
     private List<String> usuariosDislike;
 

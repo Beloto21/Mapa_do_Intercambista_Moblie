@@ -20,6 +20,8 @@ public class RespostaForum implements Serializable {
     private boolean temRespostas;
     private List<String> usuariosLike;
     private List<String> usuariosDislike;
+    private int likesServidor = -1;
+    private int dislikesServidor = -1;
 
     public RespostaForum(String autorNome, String autorEmail, String autorFotoUri,
                          String mensagem, long criadoEm,
@@ -115,11 +117,27 @@ public class RespostaForum implements Serializable {
     }
 
     public int getLikes() {
+        if (likesServidor >= 0) {
+            return likesServidor;
+        }
+
         return usuariosLike != null ? usuariosLike.size() : 0;
     }
 
     public int getDislikes() {
+        if (dislikesServidor >= 0) {
+            return dislikesServidor;
+        }
+
         return usuariosDislike != null ? usuariosDislike.size() : 0;
+    }
+
+    public void setLikesServidor(int likesServidor) {
+        this.likesServidor = Math.max(likesServidor, 0);
+    }
+
+    public void setDislikesServidor(int dislikesServidor) {
+        this.dislikesServidor = Math.max(dislikesServidor, 0);
     }
 
     public void setAutorNome(String autorNome) {

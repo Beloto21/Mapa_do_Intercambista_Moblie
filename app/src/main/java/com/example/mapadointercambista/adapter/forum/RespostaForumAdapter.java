@@ -33,6 +33,7 @@ import com.example.mapadointercambista.util.AnimationUtils;
 import com.example.mapadointercambista.util.AvatarUtils;
 import com.example.mapadointercambista.util.ForumLimits;
 import com.example.mapadointercambista.util.InputSecurityUtils;
+import com.example.mapadointercambista.util.PerfilPublicoNavigator;
 import com.example.mapadointercambista.util.TimeUtils;
 import com.google.android.material.imageview.ShapeableImageView;
 
@@ -151,6 +152,18 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
 
         aplicarAvatar(holder.fotoPerfil, resposta.getAutorFotoUri(), resposta.getAutorNome());
 
+        View.OnClickListener abrirPerfil = v -> PerfilPublicoNavigator.abrirPerfilIntercambista(
+                context,
+                resposta.getAutorEmail(),
+                resposta.getAutorNome(),
+                resposta.getAutorFotoUri()
+        );
+
+        holder.fotoPerfil.setOnClickListener(abrirPerfil);
+        holder.nomeUsuario.setOnClickListener(abrirPerfil);
+        holder.fotoPerfil.setClickable(true);
+        holder.nomeUsuario.setClickable(true);
+
         holder.nomeUsuario.setText(textoSeguro(resposta.getAutorNome(), "Usuário"));
         holder.tempo.setText(resposta.getTempoPostagem());
         holder.mensagem.setText(textoSeguro(resposta.getMensagem(), ""));
@@ -160,8 +173,7 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
         holder.textoDislikes.setText(String.valueOf(resposta.getDislikes()));
 
         boolean usuarioLogadoAgora = usuarioEstaLogado();
-        boolean ehAutor = usuarioLogadoAgora
-                && sessionManager.getEmailUsuario().equals(resposta.getAutorEmail());
+        boolean ehAutor = usuarioLogadoAgora && autorEhUsuarioLogado(resposta.getAutorEmail());
 
         holder.textoBadgeVoceResposta.setVisibility(ehAutor ? View.VISIBLE : View.GONE);
         holder.botaoOpcoesResposta.setVisibility(ehAutor ? View.VISIBLE : View.GONE);
@@ -275,6 +287,22 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
             holder.textoToggleRespostas.setVisibility(View.GONE);
             holder.textoToggleRespostas.setOnClickListener(null);
         }
+    }
+
+    private boolean autorEhUsuarioLogado(String identificadorAutor) {
+        if (!usuarioEstaLogado() || identificadorAutor == null) {
+            return false;
+        }
+
+        String autor = identificadorAutor.trim();
+
+        String email = sessionManager.getEmailUsuario();
+        String username = sessionManager.getUsernameUsuario();
+
+        boolean mesmoEmail = email != null && autor.equalsIgnoreCase(email.trim());
+        boolean mesmoUsername = username != null && autor.equalsIgnoreCase(username.trim());
+
+        return mesmoEmail || mesmoUsername;
     }
 
     private boolean usuarioEstaLogado() {

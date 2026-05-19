@@ -1,6 +1,6 @@
 package com.example.mapadointercambista.activity.forum;
 
-import android.animation.ObjectAnimator;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
@@ -24,20 +24,29 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.adapter.forum.RespostaForumAdapter;
+import com.example.mapadointercambista.dto.response.RespostaResponseDto;
 import com.example.mapadointercambista.model.forum.ForumStorage;
 import com.example.mapadointercambista.model.forum.PostForum;
 import com.example.mapadointercambista.model.forum.RespostaForum;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
+import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.util.AnimationUtils;
 import com.example.mapadointercambista.util.AvatarUtils;
+import com.example.mapadointercambista.util.ForumApiMapper;
 import com.example.mapadointercambista.util.ForumLimits;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.imageview.ShapeableImageView;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class RespostasForumActivity extends AppCompatActivity {
 
@@ -45,8 +54,10 @@ public class RespostasForumActivity extends AppCompatActivity {
     private ForumStorage forumStorage;
     private SessionManager sessionManager;
     private PostForum postAtual;
+
     private ShapeableImageView fotoPerfilPostOriginal;
     private ShapeableImageView iconeAvatarResponder;
+
     private TextView nome;
     private TextView tempo;
     private TextView tituloPostOriginal;
@@ -58,13 +69,17 @@ public class RespostasForumActivity extends AppCompatActivity {
 
     private LinearLayout botaoLikePostOriginal;
     private LinearLayout botaoDislikePostOriginal;
+
     private ImageView botaoOpcoesPostOriginal;
     private ImageView iconeLikePostOriginal;
     private ImageView iconeDislikePostOriginal;
+
     private TextView textoBadgeVocePostOriginal;
     private TextView textoVazioRespostas;
+
     private RespostaForumAdapter adapter;
     private final List<RespostaForum> respostasExibidas = new ArrayList<>();
+
     private int ultimoHashPost = -1;
 
     @Override
@@ -93,6 +108,7 @@ public class RespostasForumActivity extends AppCompatActivity {
         aplicarMicrointeracoesRespostas();
         preencherPostOriginal();
         carregarRespostas();
+
         ultimoHashPost = calcularHashPostAtual();
 
         findViewById(R.id.botaoResponderAcao).setOnClickListener(v -> {
@@ -120,20 +136,18 @@ public class RespostasForumActivity extends AppCompatActivity {
         aplicarModoImersivo();
 
         sincronizarPostAtual();
+        configurarCaixaResponder();
+        configurarAcoesPostOriginal();
+        preencherPostOriginal();
+        carregarRespostas();
 
-        int hashAtual = calcularHashPostAtual();
-        if (hashAtual != ultimoHashPost) {
-            configurarCaixaResponder();
-            configurarAcoesPostOriginal();
-            preencherPostOriginal();
-            carregarRespostas();
-            ultimoHashPost = hashAtual;
-        }
+        ultimoHashPost = calcularHashPostAtual();
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+
         if (hasFocus) {
             aplicarModoImersivo();
         }
@@ -148,18 +162,6 @@ public class RespostasForumActivity extends AppCompatActivity {
                         | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         );
-    }
-
-    private int calcularHashPostAtual() {
-        if (postAtual == null) return -1;
-
-        int hash = postAtual.getId() != null ? postAtual.getId().hashCode() : 0;
-        hash = 31 * hash + postAtual.getLikes();
-        hash = 31 * hash + postAtual.getDislikes();
-        hash = 31 * hash + postAtual.getQuantidadeRespostas();
-        hash = 31 * hash + (postAtual.getTitulo() != null ? postAtual.getTitulo().hashCode() : 0);
-        hash = 31 * hash + (postAtual.getMensagem() != null ? postAtual.getMensagem().hashCode() : 0);
-        return hash;
     }
 
     private void inicializarViews() {
@@ -185,7 +187,6 @@ public class RespostasForumActivity extends AppCompatActivity {
 
         textoBadgeVocePostOriginal = findViewById(R.id.textoBadgeVocePostOriginal);
         listaRespostas = findViewById(R.id.listaRespostas);
-
         textoVazioRespostas = findViewById(R.id.textoVazioRespostas);
     }
 
@@ -194,8 +195,10 @@ public class RespostasForumActivity extends AppCompatActivity {
 
         if (postRecebido != null && postRecebido.getId() != null) {
             postAtual = forumStorage.buscarPostPorId(postRecebido.getId());
+
             if (postAtual == null) {
                 postAtual = postRecebido;
+                garantirPostAtualNoStorage();
             }
         }
     }
@@ -218,11 +221,14 @@ public class RespostasForumActivity extends AppCompatActivity {
     }
 
     private void sincronizarPostAtual() {
-        if (postAtual != null && postAtual.getId() != null) {
-            PostForum recarregado = forumStorage.buscarPostPorId(postAtual.getId());
-            if (recarregado != null) {
-                postAtual = recarregado;
-            }
+        if (postAtual == null || postAtual.getId() == null) {
+            return;
+        }
+
+        PostForum recarregado = forumStorage.buscarPostPorId(postAtual.getId());
+
+        if (recarregado != null) {
+            postAtual = recarregado;
         }
     }
 
@@ -237,9 +243,28 @@ public class RespostasForumActivity extends AppCompatActivity {
             return;
         }
 
-        android.content.Intent intent = new android.content.Intent(this, NovaRespostaActivity.class);
+        Intent intent = new Intent(this, NovaRespostaActivity.class);
         intent.putExtra(NovaRespostaActivity.EXTRA_POST_ID, postAtual.getId());
+        intent.putExtra(NovaRespostaActivity.EXTRA_POST_API, postAtualEhDaApi());
+        intent.putExtra(NovaRespostaActivity.EXTRA_POST_OBJ, postAtual);
+
         startActivity(intent);
+    }
+
+    private boolean postAtualEhDaApi() {
+        if (postAtual == null || postAtual.getId() == null) {
+            return false;
+        }
+
+        if (!sessionManager.estaLogado() || !sessionManager.isModoApi()) {
+            return false;
+        }
+
+        String autorIdentificador = postAtual.getAutorEmail();
+
+        return autorIdentificador != null
+                && !autorIdentificador.trim().isEmpty()
+                && !autorIdentificador.contains("@");
     }
 
     private void configurarCaixaResponder() {
@@ -249,7 +274,7 @@ public class RespostasForumActivity extends AppCompatActivity {
             String fotoUsuario = sessionManager.getFotoUsuario();
             iconeAvatarResponder.setImageTintList(null);
 
-            if (fotoUsuario != null && !fotoUsuario.isEmpty()) {
+            if (fotoUsuario != null && !fotoUsuario.trim().isEmpty()) {
                 Glide.with(this)
                         .load(Uri.parse(fotoUsuario))
                         .placeholder(R.drawable.ic_user)
@@ -257,7 +282,11 @@ public class RespostasForumActivity extends AppCompatActivity {
                         .circleCrop()
                         .into(iconeAvatarResponder);
             } else {
-                Bitmap avatar = AvatarUtils.criarAvatarComInicial(this, sessionManager.getNomeUsuario(), 72);
+                Bitmap avatar = AvatarUtils.criarAvatarComInicial(
+                        this,
+                        sessionManager.getNomeUsuario(),
+                        72
+                );
                 iconeAvatarResponder.setImageBitmap(avatar);
             }
         } else {
@@ -276,7 +305,9 @@ public class RespostasForumActivity extends AppCompatActivity {
                 return;
             }
 
-            if (postAtual == null || postAtual.getId() == null || !v.isEnabled()) return;
+            if (postAtual == null || postAtual.getId() == null || !v.isEnabled()) {
+                return;
+            }
 
             v.setEnabled(false);
             AnimationUtils.playBounce(botaoLikePostOriginal);
@@ -296,7 +327,9 @@ public class RespostasForumActivity extends AppCompatActivity {
                 return;
             }
 
-            if (postAtual == null || postAtual.getId() == null || !v.isEnabled()) return;
+            if (postAtual == null || postAtual.getId() == null || !v.isEnabled()) {
+                return;
+            }
 
             v.setEnabled(false);
             AnimationUtils.playBounce(botaoDislikePostOriginal);
@@ -310,15 +343,14 @@ public class RespostasForumActivity extends AppCompatActivity {
             v.postDelayed(() -> v.setEnabled(true), 250);
         });
 
-        boolean ehAutor = postAtual != null
-                && sessionManager.estaLogado()
-                && sessionManager.getEmailUsuario() != null
-                && sessionManager.getEmailUsuario().equals(postAtual.getAutorEmail());
+        boolean ehAutor = postAtual != null && autorEhUsuarioLogado(postAtual.getAutorEmail());
 
         botaoOpcoesPostOriginal.setVisibility(ehAutor ? View.VISIBLE : View.GONE);
 
         botaoOpcoesPostOriginal.setOnClickListener(v -> {
-            if (postAtual == null) return;
+            if (postAtual == null) {
+                return;
+            }
 
             PopupMenu popupMenu = new PopupMenu(this, v);
             popupMenu.getMenu().add("Editar");
@@ -344,8 +376,26 @@ public class RespostasForumActivity extends AppCompatActivity {
         });
     }
 
+    private boolean autorEhUsuarioLogado(String identificadorAutor) {
+        if (!sessionManager.estaLogado() || identificadorAutor == null) {
+            return false;
+        }
+
+        String autor = identificadorAutor.trim();
+
+        String email = sessionManager.getEmailUsuario();
+        String username = sessionManager.getUsernameUsuario();
+
+        boolean mesmoEmail = email != null && autor.equalsIgnoreCase(email.trim());
+        boolean mesmoUsername = username != null && autor.equalsIgnoreCase(username.trim());
+
+        return mesmoEmail || mesmoUsername;
+    }
+
     private void atualizarEstadoVisualPostOriginal() {
-        if (postAtual == null) return;
+        if (postAtual == null) {
+            return;
+        }
 
         if (!sessionManager.estaLogado() || sessionManager.getEmailUsuario() == null) {
             iconeLikePostOriginal.setAlpha(1f);
@@ -363,26 +413,29 @@ public class RespostasForumActivity extends AppCompatActivity {
 
         iconeLikePostOriginal.setAlpha(curtiu ? 1f : 0.60f);
         textoLikes.setAlpha(curtiu ? 1f : 0.80f);
+
         iconeDislikePostOriginal.setAlpha(descurtiu ? 1f : 0.60f);
         textoDislikes.setAlpha(descurtiu ? 1f : 0.80f);
 
         iconeLikePostOriginal.setColorFilter(ContextCompat.getColor(
-                this, curtiu ? R.color.green_like_active : R.color.green_like
+                this,
+                curtiu ? R.color.green_like_active : R.color.green_like
         ));
 
         iconeDislikePostOriginal.setColorFilter(ContextCompat.getColor(
-                this, descurtiu ? R.color.red_dislike_active : R.color.red_dislike
+                this,
+                descurtiu ? R.color.red_dislike_active : R.color.red_dislike
         ));
     }
 
     private void preencherPostOriginal() {
-        if (postAtual == null) return;
+        if (postAtual == null) {
+            return;
+        }
 
         aplicarAvatar(fotoPerfilPostOriginal, postAtual.getAutorFotoUri(), postAtual.getAutorNome());
 
-        boolean ehAutor = sessionManager.estaLogado()
-                && sessionManager.getEmailUsuario() != null
-                && sessionManager.getEmailUsuario().equals(postAtual.getAutorEmail());
+        boolean ehAutor = autorEhUsuarioLogado(postAtual.getAutorEmail());
 
         textoBadgeVocePostOriginal.setVisibility(ehAutor ? View.VISIBLE : View.GONE);
 
@@ -395,14 +448,6 @@ public class RespostasForumActivity extends AppCompatActivity {
         textoRespostas.setText(postAtual.getQuantidadeRespostas() + " respostas");
 
         atualizarEstadoVisualPostOriginal();
-    }
-
-    private int dpToPxInt(int dp) {
-        return (int) TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP,
-                dp,
-                getResources().getDisplayMetrics()
-        );
     }
 
     private void aplicarMicrointeracoesRespostas() {
@@ -422,21 +467,168 @@ public class RespostasForumActivity extends AppCompatActivity {
     }
 
     private void carregarRespostas() {
-        if (adapter == null) return;
+        if (postAtual == null || postAtual.getId() == null) {
+            return;
+        }
 
-        if (postAtual != null && postAtual.getRespostas() != null && !postAtual.getRespostas().isEmpty()) {
-            textoVazioRespostas.setVisibility(View.GONE);
-            listaRespostas.setVisibility(View.VISIBLE);
-            adapter.atualizarDadosPreservandoVisibilidade(postAtual.getRespostas());
+        if (postAtualEhDaApi()) {
+            carregarRespostasApi();
         } else {
-            textoVazioRespostas.setVisibility(View.VISIBLE);
-            listaRespostas.setVisibility(View.GONE);
-            adapter.atualizarDados(new ArrayList<>());
+            carregarRespostasLocais();
+        }
+    }
+
+    private void carregarRespostasApi() {
+        ApiClient.getApiService(this)
+                .listarRespostasPorForum(postAtual.getId())
+                .enqueue(new Callback<List<RespostaResponseDto>>() {
+                    @Override
+                    public void onResponse(Call<List<RespostaResponseDto>> call,
+                                           Response<List<RespostaResponseDto>> response) {
+                        if (!response.isSuccessful() || response.body() == null) {
+                            carregarRespostasLocais();
+                            return;
+                        }
+
+                        List<RespostaForum> respostasApi = ForumApiMapper.mapearRespostas(response.body());
+                        List<RespostaForum> respostasLocais = carregarRespostasLocaisDoStorage();
+                        List<RespostaForum> respostasMescladas = mesclarRespostas(respostasApi, respostasLocais);
+
+                        respostasExibidas.clear();
+                        respostasExibidas.addAll(respostasMescladas);
+
+                        postAtual.setRespostas(respostasMescladas);
+                        postAtual.setQuantidadeRespostasServidor(respostasMescladas.size());
+
+                        salvarRespostasNoStorage(respostasMescladas);
+
+                        adapter.notifyDataSetChanged();
+                        atualizarEstadoVazioRespostas();
+                        preencherPostOriginal();
+                    }
+
+                    @Override
+                    public void onFailure(Call<List<RespostaResponseDto>> call, Throwable t) {
+                        carregarRespostasLocais();
+                    }
+                });
+    }
+
+    private void carregarRespostasLocais() {
+        sincronizarPostAtual();
+
+        respostasExibidas.clear();
+
+        if (postAtual != null && postAtual.getRespostas() != null) {
+            respostasExibidas.addAll(postAtual.getRespostas());
+        }
+
+        adapter.notifyDataSetChanged();
+        atualizarEstadoVazioRespostas();
+        preencherPostOriginal();
+    }
+
+    private List<RespostaForum> carregarRespostasLocaisDoStorage() {
+        List<RespostaForum> respostasLocais = new ArrayList<>();
+
+        if (postAtual == null || postAtual.getId() == null) {
+            return respostasLocais;
+        }
+
+        PostForum local = forumStorage.buscarPostPorId(postAtual.getId());
+
+        if (local != null && local.getRespostas() != null) {
+            respostasLocais.addAll(local.getRespostas());
+        }
+
+        return respostasLocais;
+    }
+
+    private List<RespostaForum> mesclarRespostas(List<RespostaForum> respostasApi,
+                                                 List<RespostaForum> respostasLocais) {
+        Map<String, RespostaForum> mapa = new LinkedHashMap<>();
+
+        if (respostasApi != null) {
+            for (RespostaForum resposta : respostasApi) {
+                if (resposta == null || isBlank(resposta.getId())) {
+                    continue;
+                }
+
+                mapa.put(resposta.getId(), resposta);
+            }
+        }
+
+        if (respostasLocais != null) {
+            for (RespostaForum resposta : respostasLocais) {
+                if (resposta == null || isBlank(resposta.getId())) {
+                    continue;
+                }
+
+                if (!mapa.containsKey(resposta.getId())) {
+                    mapa.put(resposta.getId(), resposta);
+                }
+            }
+        }
+
+        return new ArrayList<>(mapa.values());
+    }
+
+    private void salvarRespostasNoStorage(List<RespostaForum> respostas) {
+        if (postAtual == null || postAtual.getId() == null) {
+            return;
+        }
+
+        List<PostForum> posts = forumStorage.carregarPosts();
+        boolean encontrou = false;
+
+        for (PostForum post : posts) {
+            if (post == null || post.getId() == null) {
+                continue;
+            }
+
+            if (post.getId().equals(postAtual.getId())) {
+                post.setRespostas(respostas);
+                encontrou = true;
+                break;
+            }
+        }
+
+        if (!encontrou) {
+            postAtual.setRespostas(respostas);
+            posts.add(0, postAtual);
+        }
+
+        forumStorage.salvarPosts(posts);
+    }
+
+    private void garantirPostAtualNoStorage() {
+        if (postAtual == null || postAtual.getId() == null) {
+            return;
+        }
+
+        if (forumStorage.buscarPostPorId(postAtual.getId()) != null) {
+            return;
+        }
+
+        forumStorage.adicionarPost(postAtual);
+    }
+
+    private void atualizarEstadoVazioRespostas() {
+        boolean vazio = respostasExibidas.isEmpty();
+
+        if (textoVazioRespostas != null) {
+            textoVazioRespostas.setVisibility(vazio ? View.VISIBLE : View.GONE);
+        }
+
+        if (listaRespostas != null) {
+            listaRespostas.setVisibility(vazio ? View.GONE : View.VISIBLE);
         }
     }
 
     private void abrirDialogEditarPostOriginal() {
-        if (postAtual == null) return;
+        if (postAtual == null) {
+            return;
+        }
 
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
@@ -529,7 +721,9 @@ public class RespostasForumActivity extends AppCompatActivity {
     }
 
     private void confirmarExclusaoPostOriginal() {
-        if (postAtual == null) return;
+        if (postAtual == null) {
+            return;
+        }
 
         new AlertDialog.Builder(this)
                 .setTitle("Excluir post")
@@ -556,10 +750,25 @@ public class RespostasForumActivity extends AppCompatActivity {
         ultimoHashPost = calcularHashPostAtual();
     }
 
+    private int calcularHashPostAtual() {
+        if (postAtual == null) {
+            return -1;
+        }
+
+        int hash = postAtual.getId() != null ? postAtual.getId().hashCode() : 0;
+        hash = 31 * hash + postAtual.getLikes();
+        hash = 31 * hash + postAtual.getDislikes();
+        hash = 31 * hash + postAtual.getQuantidadeRespostas();
+        hash = 31 * hash + (postAtual.getTitulo() != null ? postAtual.getTitulo().hashCode() : 0);
+        hash = 31 * hash + (postAtual.getMensagem() != null ? postAtual.getMensagem().hashCode() : 0);
+
+        return hash;
+    }
+
     private void aplicarAvatar(ShapeableImageView imageView, String fotoUri, String nomeAutor) {
         imageView.setImageTintList(null);
 
-        if (fotoUri != null && !fotoUri.isEmpty()) {
+        if (fotoUri != null && !fotoUri.trim().isEmpty()) {
             Glide.with(this)
                     .load(Uri.parse(fotoUri))
                     .placeholder(R.drawable.ic_user)
@@ -575,5 +784,17 @@ public class RespostasForumActivity extends AppCompatActivity {
     private String textoSeguro(String valor, String fallback) {
         String texto = InputSecurityUtils.sanitizeUserText(valor);
         return texto.isEmpty() ? fallback : texto;
+    }
+
+    private boolean isBlank(String valor) {
+        return valor == null || valor.trim().isEmpty();
+    }
+
+    private int dpToPxInt(int dp) {
+        return (int) TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP,
+                dp,
+                getResources().getDisplayMetrics()
+        );
     }
 }

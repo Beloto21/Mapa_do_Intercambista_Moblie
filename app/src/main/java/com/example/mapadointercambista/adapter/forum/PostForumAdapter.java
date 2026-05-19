@@ -30,8 +30,10 @@ import com.example.mapadointercambista.model.forum.ForumStorage;
 import com.example.mapadointercambista.model.forum.PostForum;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.util.AnimationUtils;
+import com.example.mapadointercambista.util.AvatarImageUtils;
 import com.example.mapadointercambista.util.AvatarUtils;
 import com.example.mapadointercambista.util.InputSecurityUtils;
+import com.example.mapadointercambista.util.PerfilPublicoNavigator;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.imageview.ShapeableImageView;
 import com.example.mapadointercambista.activity.forum.NovaPublicacaoActivity;
@@ -128,12 +130,20 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
         holder.textoRespostas.setText(post.getQuantidadeRespostas() + " respostas");
 
         aplicarAvatar(holder.fotoPerfil, post.getAutorFotoUri(), post.getAutorNome());
+        View.OnClickListener abrirPerfil = v -> PerfilPublicoNavigator.abrirPerfilIntercambista(
+                context,
+                post.getAutorEmail(),
+                post.getAutorNome(),
+                post.getAutorFotoUri()
+        );
+
+        holder.fotoPerfil.setOnClickListener(abrirPerfil);
+        holder.usuario.setOnClickListener(abrirPerfil);
+        holder.fotoPerfil.setClickable(true);
+        holder.usuario.setClickable(true);
         aplicarImagemPost(holder, post);
 
-        boolean ehAutor = sessionManager.estaLogado()
-                && sessionManager.getEmailUsuario() != null
-                && sessionManager.getEmailUsuario().equals(post.getAutorEmail())
-                && modoCompleto;
+        boolean ehAutor = modoCompleto && autorEhUsuarioLogado(post.getAutorEmail());
 
         holder.textoBadgeVocePost.setVisibility(ehAutor ? View.VISIBLE : View.GONE);
         holder.botaoOpcoesPost.setVisibility(ehAutor ? View.VISIBLE : View.GONE);
@@ -219,6 +229,22 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
         });
     }
 
+    private boolean autorEhUsuarioLogado(String identificadorAutor) {
+        if (!sessionManager.estaLogado() || identificadorAutor == null) {
+            return false;
+        }
+
+        String autor = identificadorAutor.trim();
+
+        String email = sessionManager.getEmailUsuario();
+        String username = sessionManager.getUsernameUsuario();
+
+        boolean mesmoEmail = email != null && autor.equalsIgnoreCase(email.trim());
+        boolean mesmoUsername = username != null && autor.equalsIgnoreCase(username.trim());
+
+        return mesmoEmail || mesmoUsername;
+    }
+
     private void aplicarImagemPost(ViewHolder holder, PostForum post) {
         String imagemUri = post.getImagemUri();
 
@@ -261,36 +287,13 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
     }
 
     private void aplicarAvatar(ShapeableImageView imageView, String fotoUri, String nomeAutor) {
-        imageView.setImageTintList(null);
-
-        if (fotoUri != null && !fotoUri.isEmpty()) {
-            Glide.with(context)
-                    .load(Uri.parse(fotoUri))
-                    .placeholder(R.drawable.ic_user)
-                    .error(R.drawable.ic_user)
-                    .circleCrop()
-                    .into(imageView);
-            return;
-        }
-
-        String chaveCache = nomeAutor != null && !nomeAutor.trim().isEmpty()
-                ? nomeAutor.trim().toLowerCase()
-                : "avatar_padrao";
-
-        Bitmap avatar = avatarCache.get(chaveCache);
-
-        if (avatar == null) {
-            avatar = AvatarUtils.criarAvatarComInicial(context, nomeAutor, 72);
-            if (avatar != null) {
-                avatarCache.put(chaveCache, avatar);
-            }
-        }
-
-        if (avatar != null) {
-            imageView.setImageBitmap(avatar);
-        } else {
-            imageView.setImageResource(R.drawable.ic_user);
-        }
+        AvatarImageUtils.carregarAvatarOuInicial(
+                context,
+                imageView,
+                fotoUri,
+                nomeAutor,
+                72
+        );
     }
 
     private void atualizarEstadoVisualReacoes(ViewHolder holder, PostForum post) {

@@ -15,7 +15,9 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.model.pacote.AvaliacaoPacote;
+import com.example.mapadointercambista.util.AvatarImageUtils;
 import com.example.mapadointercambista.util.AvatarUtils;
+import com.example.mapadointercambista.util.PerfilPublicoNavigator;
 import com.example.mapadointercambista.util.TimeUtils;
 import com.google.android.material.imageview.ShapeableImageView;
 
@@ -77,26 +79,25 @@ public class AvaliacaoPacoteAdapter extends RecyclerView.Adapter<AvaliacaoPacote
         holder.ratingAvaliacao.setRating(avaliacao.getNotaEstrelas());
         holder.textoTempo.setText(TimeUtils.formatarTempoRelativo(avaliacao.getCriadoEm()));
 
-        String fotoUri = avaliacao.getAutorFotoUri();
+        AvatarImageUtils.carregarAvatarOuInicial(
+                context,
+                holder.imagemAutor,
+                avaliacao.getAutorFotoUri(),
+                autor,
+                80
+        );
 
-        Glide.with(context).clear(holder.imagemAutor);
-        holder.imagemAutor.setImageDrawable(null);
-        holder.imagemAutor.setImageTintList(null);
+        View.OnClickListener abrirPerfil = v -> PerfilPublicoNavigator.abrirPerfilIntercambista(
+                context,
+                avaliacao.getAutorEmail(),
+                avaliacao.getAutorNome(),
+                avaliacao.getAutorFotoUri()
+        );
 
-        if (fotoUri != null && !fotoUri.trim().isEmpty()) {
-            Glide.with(context)
-                    .load(Uri.parse(fotoUri))
-                    .placeholder(R.drawable.ic_user)
-                    .error(R.drawable.ic_user)
-                    .override(120, 120)
-                    .thumbnail(0.25f)
-                    .circleCrop()
-                    .dontAnimate()
-                    .into(holder.imagemAutor);
-        } else {
-            Bitmap avatar = AvatarUtils.criarAvatarComInicial(context, autor, 80);
-            holder.imagemAutor.setImageBitmap(avatar);
-        }
+        holder.imagemAutor.setOnClickListener(abrirPerfil);
+        holder.textoAutor.setOnClickListener(abrirPerfil);
+        holder.imagemAutor.setClickable(true);
+        holder.textoAutor.setClickable(true);
     }
 
     @Override

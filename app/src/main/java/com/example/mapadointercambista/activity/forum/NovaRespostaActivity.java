@@ -16,10 +16,14 @@ import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.mapadointercambista.R;
+import com.example.mapadointercambista.dto.request.RespostaRequestDto;
+import com.example.mapadointercambista.dto.response.RespostaResponseDto;
 import com.example.mapadointercambista.model.forum.ForumStorage;
+import com.example.mapadointercambista.model.forum.PostForum;
 import com.example.mapadointercambista.model.forum.RespostaForum;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
+import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.KeyboardUtils;
 import com.example.mapadointercambista.util.TimeUtils;
@@ -27,14 +31,25 @@ import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
 
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
+
 public class NovaRespostaActivity extends AppCompatActivity {
 
     public static final String EXTRA_POST_ID = "post_id";
+    public static final String EXTRA_POST_API = "post_api";
+    public static final String EXTRA_POST_OBJ = "post_obj";
+
     private static final int MAX_RESPOSTA = 300;
     private static final int MIN_RESPOSTA = 2;
+
     private SessionManager sessionManager;
     private ForumStorage forumStorage;
+
     private String postId;
+    private boolean postApi = false;
+    private PostForum postRecebido;
 
     private EditText inputMensagem;
     private TextView textoContadorMensagem;
@@ -52,13 +67,16 @@ public class NovaRespostaActivity extends AppCompatActivity {
 
         sessionManager = new SessionManager(this);
         forumStorage = new ForumStorage(this);
-        postId = getIntent().getStringExtra(EXTRA_POST_ID);
+
+        lerExtras();
 
         if (InputSecurityUtils.isNullOrBlank(postId)) {
             Toast.makeText(this, "Publicação inválida.", Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
+
+        garantirPostRecebidoNoStorage();
 
         initViews();
 
@@ -76,6 +94,33 @@ public class NovaRespostaActivity extends AppCompatActivity {
         NavigationHelper.configurarBottomNavigation(this, bottomNav, R.id.nav_forum);
     }
 
+    private void lerExtras() {
+        if (getIntent() == null) {
+            return;
+        }
+
+        postId = getIntent().getStringExtra(EXTRA_POST_ID);
+        postApi = getIntent().getBooleanExtra(EXTRA_POST_API, false);
+
+        Object serializable = getIntent().getSerializableExtra(EXTRA_POST_OBJ);
+
+        if (serializable instanceof PostForum) {
+            postRecebido = (PostForum) serializable;
+        }
+    }
+
+    private void garantirPostRecebidoNoStorage() {
+        if (postRecebido == null || InputSecurityUtils.isNullOrBlank(postRecebido.getId())) {
+            return;
+        }
+
+        if (forumStorage.buscarPostPorId(postRecebido.getId()) != null) {
+            return;
+        }
+
+        forumStorage.adicionarPost(postRecebido);
+    }
+
     private void initViews() {
         ImageView botaoVoltar = findViewById(R.id.botaoVoltarNovaResposta);
         inputMensagem = findViewById(R.id.inputMensagemNovaResposta);
@@ -84,11 +129,14 @@ public class NovaRespostaActivity extends AppCompatActivity {
 
         botaoVoltar.setOnClickListener(v -> {
             finish();
-            TransitionHelper.slideBack(this);});
+            TransitionHelper.slideBack(this);
+        });
     }
 
     private void configurarLimites() {
-        inputMensagem.setFilters(new InputFilter[]{new InputFilter.LengthFilter(MAX_RESPOSTA)});
+        inputMensagem.setFilters(new InputFilter[]{
+                new InputFilter.LengthFilter(MAX_RESPOSTA)
+        });
     }
 
     private void configurarContadores() {
@@ -97,15 +145,18 @@ public class NovaRespostaActivity extends AppCompatActivity {
         inputMensagem.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                // Sem ação antes da digitação.
             }
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                textoContadorMensagem.setText(s.length() + "/" + MAX_RESPOSTA);
+                int tamanho = s != null ? s.length() : 0;
+                textoContadorMensagem.setText(tamanho + "/" + MAX_RESPOSTA);
             }
 
             @Override
             public void afterTextChanged(Editable s) {
+                // Sem ação depois da digitação.
             }
         });
     }
@@ -151,6 +202,54 @@ public class NovaRespostaActivity extends AppCompatActivity {
 
         setRespondendo(true);
 
+        if (postApi && sessionManager.isModoApi()) {
+            publicarRespostaApi(mensagem);
+        } else {
+            publicarRespostaLocal(mensagem);
+        }
+    }
+
+    private void publicarRespostaApi(String mensagem) {
+        String username = sessionManager.getUsernameUsuario();
+
+        if (InputSecurityUtils.isNullOrBlank(username)) {
+            publicarRespostaLocal(mensagem);
+            return;
+        }
+
+        RespostaRequestDto request = new RespostaRequestDto(username, mensagem);
+
+        ApiClient.getApiService(this)
+                .criarRespostaForum(postId, request)
+                .enqueue(new Callback<RespostaResponseDto>() {
+                    @Override
+                    public void onResponse(Call<RespostaResponseDto> call,
+                                           Response<RespostaResponseDto> response) {
+                        if (!response.isSuccessful() || response.body() == null) {
+                            publicarRespostaLocal(mensagem);
+                            return;
+                        }
+
+                        fecharTeclado();
+
+                        Toast.makeText(
+                                NovaRespostaActivity.this,
+                                "Resposta publicada com sucesso.",
+                                Toast.LENGTH_SHORT
+                        ).show();
+
+                        setResult(RESULT_OK);
+                        finish();
+                    }
+
+                    @Override
+                    public void onFailure(Call<RespostaResponseDto> call, Throwable t) {
+                        publicarRespostaLocal(mensagem);
+                    }
+                });
+    }
+
+    private void publicarRespostaLocal(String mensagem) {
         try {
             RespostaForum novaResposta = new RespostaForum(
                     sessionManager.getNomeUsuario(),
@@ -165,13 +264,29 @@ public class NovaRespostaActivity extends AppCompatActivity {
 
             boolean sucesso = forumStorage.adicionarResposta(postId, novaResposta);
 
+            if (!sucesso && postRecebido != null && forumStorage.buscarPostPorId(postId) == null) {
+                forumStorage.adicionarPost(postRecebido);
+                sucesso = forumStorage.adicionarResposta(postId, novaResposta);
+            }
+
             if (sucesso) {
                 fecharTeclado();
-                Toast.makeText(this, "Resposta publicada com sucesso.", Toast.LENGTH_SHORT).show();
+
+                Toast.makeText(
+                        this,
+                        "Resposta publicada com sucesso.",
+                        Toast.LENGTH_SHORT
+                ).show();
+
                 setResult(RESULT_OK);
                 finish();
             } else {
-                Toast.makeText(this, "Não foi possível publicar a resposta.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(
+                        this,
+                        "Não foi possível publicar a resposta.",
+                        Toast.LENGTH_SHORT
+                ).show();
+
                 setRespondendo(false);
             }
 
@@ -183,11 +298,13 @@ public class NovaRespostaActivity extends AppCompatActivity {
 
     private void fecharTeclado() {
         View viewAtual = getCurrentFocus();
+
         if (viewAtual == null) {
             viewAtual = getWindow().getDecorView();
         }
 
         InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+
         if (imm != null) {
             imm.hideSoftInputFromWindow(viewAtual.getWindowToken(), 0);
         }
@@ -197,9 +314,15 @@ public class NovaRespostaActivity extends AppCompatActivity {
 
     private void setRespondendo(boolean respondendo) {
         this.respondendo = respondendo;
-        botaoResponder.setEnabled(!respondendo);
-        botaoResponder.setText(respondendo ? "Respondendo..." : "Responder");
-        inputMensagem.setEnabled(!respondendo);
+
+        if (botaoResponder != null) {
+            botaoResponder.setEnabled(!respondendo);
+            botaoResponder.setText(respondendo ? "Respondendo..." : "Responder");
+        }
+
+        if (inputMensagem != null) {
+            inputMensagem.setEnabled(!respondendo);
+        }
     }
 
     private void aplicarModoImersivo() {
@@ -217,6 +340,7 @@ public class NovaRespostaActivity extends AppCompatActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+
         if (hasFocus) {
             aplicarModoImersivo();
         }

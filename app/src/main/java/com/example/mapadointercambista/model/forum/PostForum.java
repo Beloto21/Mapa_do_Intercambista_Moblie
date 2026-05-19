@@ -20,6 +20,9 @@ public class PostForum implements Serializable {
     private List<String> usuariosLike;
     private List<String> usuariosDislike;
     private List<RespostaForum> respostas;
+    private int likesServidor = -1;
+    private int dislikesServidor = -1;
+    private int quantidadeRespostasServidor = -1;
 
     public PostForum(String autorNome, String autorEmail, String autorFotoUri,
                      String titulo, String mensagem, String imagemUri, long criadoEm) {
@@ -170,15 +173,39 @@ public class PostForum implements Serializable {
     }
 
     public int getLikes() {
+        if (likesServidor >= 0) {
+            return likesServidor;
+        }
+
         return usuariosLike != null ? usuariosLike.size() : 0;
     }
 
     public int getDislikes() {
+        if (dislikesServidor >= 0) {
+            return dislikesServidor;
+        }
+
         return usuariosDislike != null ? usuariosDislike.size() : 0;
     }
 
     public int getQuantidadeRespostas() {
+        if (quantidadeRespostasServidor >= 0) {
+            return quantidadeRespostasServidor;
+        }
+
         return respostas != null ? respostas.size() : 0;
+    }
+
+    public void setLikesServidor(int likesServidor) {
+        this.likesServidor = Math.max(likesServidor, 0);
+    }
+
+    public void setDislikesServidor(int dislikesServidor) {
+        this.dislikesServidor = Math.max(dislikesServidor, 0);
+    }
+
+    public void setQuantidadeRespostasServidor(int quantidadeRespostasServidor) {
+        this.quantidadeRespostasServidor = Math.max(quantidadeRespostasServidor, 0);
     }
 
     public boolean usuarioCurtiu(String emailUsuario) {

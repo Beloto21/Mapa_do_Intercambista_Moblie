@@ -48,6 +48,7 @@ import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.network.ApiService;
 import com.example.mapadointercambista.util.AnimationUtils;
+import com.example.mapadointercambista.util.AvatarImageUtils;
 import com.example.mapadointercambista.util.AvatarUtils;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.PacoteSecurityUtils;
@@ -839,12 +840,13 @@ public class ContaActivity extends AppCompatActivity {
         setTextSeguro(textoAbrirConfiguracoesConta, "Abrir configurações");
         setTextSeguro(textoDescricaoConfiguracoesConta, "Preferências, segurança e suporte");
 
-        Glide.with(this).clear(imagemPerfilConta);
-        imagemPerfilConta.setImageDrawable(null);
-        imagemPerfilConta.setImageTintList(null);
-
-        Bitmap avatar = AvatarUtils.criarAvatarComInicial(this, "Visitante", 120);
-        imagemPerfilConta.setImageBitmap(avatar);
+        AvatarImageUtils.carregarAvatarOuInicial(
+                this,
+                imagemPerfilConta,
+                "",
+                "Visitante",
+                120
+        );
 
         textoNumeroFavoritosConta.setText("0");
         textoNumeroPostsConta.setText("0");

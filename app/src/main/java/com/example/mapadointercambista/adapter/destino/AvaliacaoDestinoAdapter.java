@@ -28,7 +28,9 @@ import com.example.mapadointercambista.model.destino.AvaliacaoDestino;
 import com.example.mapadointercambista.model.destino.Destino;
 import com.example.mapadointercambista.model.destino.DestinoStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
+import com.example.mapadointercambista.util.AvatarImageUtils;
 import com.example.mapadointercambista.util.AvatarUtils;
+import com.example.mapadointercambista.util.PerfilPublicoNavigator;
 import com.google.android.material.imageview.ShapeableImageView;
 
 import java.util.List;
@@ -107,6 +109,17 @@ public class AvaliacaoDestinoAdapter extends RecyclerView.Adapter<AvaliacaoDesti
         AvaliacaoDestino avaliacao = lista.get(position);
 
         aplicarAvatar(holder.fotoPerfil, avaliacao.getAutorFotoUri(), avaliacao.getAutorNome());
+        View.OnClickListener abrirPerfil = v -> PerfilPublicoNavigator.abrirPerfilIntercambista(
+                context,
+                avaliacao.getAutorEmail(),
+                avaliacao.getAutorNome(),
+                avaliacao.getAutorFotoUri()
+        );
+
+        holder.fotoPerfil.setOnClickListener(abrirPerfil);
+        holder.nomeUsuario.setOnClickListener(abrirPerfil);
+        holder.fotoPerfil.setClickable(true);
+        holder.nomeUsuario.setClickable(true);
         holder.nomeUsuario.setText(avaliacao.getAutorNome());
         holder.tempo.setText("· " + avaliacao.getTempoFormatado());
         holder.rating.setRating(avaliacao.getNotaEstrelas());
@@ -338,19 +351,13 @@ public class AvaliacaoDestinoAdapter extends RecyclerView.Adapter<AvaliacaoDesti
     }
 
     private void aplicarAvatar(ShapeableImageView imageView, String fotoUri, String nomeAutor) {
-        imageView.setImageTintList(null);
-
-        if (fotoUri != null && !fotoUri.isEmpty()) {
-            Glide.with(context)
-                    .load(Uri.parse(fotoUri))
-                    .placeholder(R.drawable.ic_user)
-                    .error(R.drawable.ic_user)
-                    .circleCrop()
-                    .into(imageView);
-        } else {
-            Bitmap avatar = AvatarUtils.criarAvatarComInicial(context, nomeAutor, 72);
-            imageView.setImageBitmap(avatar);
-        }
+        AvatarImageUtils.carregarAvatarOuInicial(
+                context,
+                imageView,
+                fotoUri,
+                nomeAutor,
+                72
+        );
     }
 
     private void animarClique(View view) {

@@ -22,12 +22,15 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.adapter.forum.PostForumAdapter;
+import com.example.mapadointercambista.dto.response.ForumResponseDto;
 import com.example.mapadointercambista.model.forum.ForumRepository;
 import com.example.mapadointercambista.model.forum.ForumStorage;
 import com.example.mapadointercambista.model.forum.PostForum;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
+import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.util.AnimationUtils;
+import com.example.mapadointercambista.util.ForumApiMapper;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -35,14 +38,20 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class ForumActivity extends AppCompatActivity {
 
     private static final String PREF_FORUM_UI = "forum_ui";
     private static final String KEY_ORDENACAO = "ordenacao";
     private static final int MAX_BUSCA = 80;
-
+    private boolean carregandoApi = false;
     private RecyclerView listaTodosForuns;
     private ForumStorage forumStorage;
     private SessionManager sessionManager;
@@ -118,7 +127,7 @@ public class ForumActivity extends AppCompatActivity {
             abrirBottomSheetFiltrosForum();
         });
 
-        carregarPostsIniciais();
+        carregarPosts();
 
         View fabNovoPost = findViewById(R.id.fabNovoPost);
         AnimationUtils.applyPressAnimation(fabNovoPost);
@@ -144,7 +153,7 @@ public class ForumActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         aplicarModoImersivo();
-        sincronizarPosts();
+        carregarPosts();
     }
 
     @Override
@@ -155,6 +164,54 @@ public class ForumActivity extends AppCompatActivity {
         }
     }
 
+    private void carregarPosts() {
+        if (sessionManager.estaLogado() && sessionManager.isModoApi()) {
+            carregarPostsHibridoApiLocal();
+        } else {
+            carregarPostsLocais();
+        }
+    }
+
+
+
+    private void carregarPostsApi() {
+        if (carregandoApi) {
+            return;
+        }
+
+        carregandoApi = true;
+        textoResultadosForum.setText("Carregando publicações...");
+
+        ApiClient.getApiService(this)
+                .listarForuns()
+                .enqueue(new Callback<List<ForumResponseDto>>() {
+                    @Override
+                    public void onResponse(Call<List<ForumResponseDto>> call,
+                                           Response<List<ForumResponseDto>> response) {
+                        carregandoApi = false;
+
+                        if (!response.isSuccessful() || response.body() == null) {
+                            carregarPostsLocais();
+                            return;
+                        }
+
+                        List<PostForum> postsApi = ForumApiMapper.mapearForuns(response.body());
+
+                        postsOriginais.clear();
+                        postsOriginais.addAll(postsApi);
+
+                        aplicarBuscaEOrdenacao();
+                    }
+
+                    @Override
+                    public void onFailure(Call<List<ForumResponseDto>> call, Throwable t) {
+                        carregandoApi = false;
+                        carregarPostsLocais();
+                    }
+                });
+    }
+
+
     private void configurarLauncherNovoPost() {
         launcherNovoPost = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(),
@@ -164,6 +221,97 @@ public class ForumActivity extends AppCompatActivity {
                     }
                 }
         );
+    }
+
+    private void carregarPostsHibridoApiLocal() {
+        if (carregandoApi) {
+            return;
+        }
+
+        carregandoApi = true;
+
+        if (textoResultadosForum != null) {
+            textoResultadosForum.setText("Carregando publicações...");
+        }
+
+        ApiClient.getApiService(this)
+                .listarForuns()
+                .enqueue(new Callback<List<ForumResponseDto>>() {
+                    @Override
+                    public void onResponse(Call<List<ForumResponseDto>> call,
+                                           Response<List<ForumResponseDto>> response) {
+                        carregandoApi = false;
+
+                        if (!response.isSuccessful() || response.body() == null) {
+                            carregarPostsLocais();
+                            return;
+                        }
+
+                        List<PostForum> postsApi = ForumApiMapper.mapearForuns(response.body());
+                        List<PostForum> postsLocais = forumStorage.carregarPosts();
+
+                        List<PostForum> postsMesclados = mesclarPostsApiELocais(postsApi, postsLocais);
+
+                        forumStorage.salvarPosts(postsMesclados);
+
+                        postsOriginais.clear();
+                        postsOriginais.addAll(postsMesclados);
+
+                        aplicarBuscaEOrdenacao();
+                    }
+
+                    @Override
+                    public void onFailure(Call<List<ForumResponseDto>> call, Throwable t) {
+                        carregandoApi = false;
+                        carregarPostsLocais();
+                    }
+                });
+    }
+
+    private void carregarPostsLocais() {
+        List<PostForum> posts = forumStorage.carregarPosts();
+
+        if (posts.isEmpty()) {
+            posts = ForumRepository.criarPostsIniciais();
+            forumStorage.salvarPosts(posts);
+        }
+
+        postsOriginais.clear();
+        postsOriginais.addAll(posts);
+
+        aplicarBuscaEOrdenacao();
+    }
+
+    private List<PostForum> mesclarPostsApiELocais(List<PostForum> postsApi, List<PostForum> postsLocais) {
+        Map<String, PostForum> mapa = new LinkedHashMap<>();
+
+        if (postsApi != null) {
+            for (PostForum post : postsApi) {
+                if (post == null || isBlank(post.getId())) {
+                    continue;
+                }
+
+                mapa.put(post.getId(), post);
+            }
+        }
+
+        if (postsLocais != null) {
+            for (PostForum postLocal : postsLocais) {
+                if (postLocal == null || isBlank(postLocal.getId())) {
+                    continue;
+                }
+
+                if (!mapa.containsKey(postLocal.getId())) {
+                    mapa.put(postLocal.getId(), postLocal);
+                }
+            }
+        }
+
+        return new ArrayList<>(mapa.values());
+    }
+
+    private boolean isBlank(String valor) {
+        return valor == null || valor.trim().isEmpty();
     }
 
     private void aplicarModoImersivo() {

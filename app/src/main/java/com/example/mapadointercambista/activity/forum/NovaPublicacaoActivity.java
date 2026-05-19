@@ -12,6 +12,23 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+
+import com.example.mapadointercambista.dto.response.ForumResponseDto;
+import com.example.mapadointercambista.network.ApiClient;
+import com.example.mapadointercambista.util.ForumApiMapper;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+
+import okhttp3.MediaType;
+import okhttp3.MultipartBody;
+import okhttp3.RequestBody;
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
+
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -257,6 +274,81 @@ public class NovaPublicacaoActivity extends AppCompatActivity {
 
         setPublicando(true);
 
+        if (sessionManager.isModoApi() && !InputSecurityUtils.isNullOrBlank(imagemSelecionadaUri)) {
+            publicarPostApi(titulo, mensagem);
+            return;
+        }
+
+        publicarPostLocal(titulo, mensagem);
+    }
+
+    private void publicarPostApi(String titulo, String mensagem) {
+        String username = sessionManager.getUsernameUsuario();
+
+        if (InputSecurityUtils.isNullOrBlank(username)) {
+            publicarPostLocal(titulo, mensagem);
+            return;
+        }
+
+        File arquivoImagem;
+
+        try {
+            arquivoImagem = criarArquivoTemporarioImagem(Uri.parse(imagemSelecionadaUri));
+        } catch (Exception e) {
+            publicarPostLocal(titulo, mensagem);
+            return;
+        }
+
+        RequestBody usernameBody = RequestBody.create(MediaType.parse("text/plain"), username);
+        RequestBody tituloBody = RequestBody.create(MediaType.parse("text/plain"), titulo);
+        RequestBody comentarioBody = RequestBody.create(MediaType.parse("text/plain"), mensagem);
+
+        RequestBody imageBody = RequestBody.create(MediaType.parse("image/jpeg"), arquivoImagem);
+
+        MultipartBody.Part imagePart = MultipartBody.Part.createFormData(
+                "image",
+                arquivoImagem.getName(),
+                imageBody
+        );
+
+        ApiClient.getApiService(this)
+                .criarForum(usernameBody, tituloBody, comentarioBody, imagePart)
+                .enqueue(new Callback<ForumResponseDto>() {
+                    @Override
+                    public void onResponse(Call<ForumResponseDto> call,
+                                           Response<ForumResponseDto> response) {
+                        apagarArquivoTemporario(arquivoImagem);
+
+                        if (!response.isSuccessful() || response.body() == null) {
+                            publicarPostLocal(titulo, mensagem);
+                            return;
+                        }
+
+                        PostForum postApi = ForumApiMapper.mapearForum(response.body());
+
+                        if (postApi != null) {
+                            forumStorage.adicionarPost(postApi);
+                        }
+
+                        Toast.makeText(
+                                NovaPublicacaoActivity.this,
+                                "Post publicado com sucesso.",
+                                Toast.LENGTH_SHORT
+                        ).show();
+
+                        setResult(RESULT_OK);
+                        finish();
+                    }
+
+                    @Override
+                    public void onFailure(Call<ForumResponseDto> call, Throwable t) {
+                        apagarArquivoTemporario(arquivoImagem);
+                        publicarPostLocal(titulo, mensagem);
+                    }
+                });
+    }
+
+    private void publicarPostLocal(String titulo, String mensagem) {
         try {
             PostForum novoPost = new PostForum(
                     sessionManager.getNomeUsuario(),
@@ -282,6 +374,39 @@ public class NovaPublicacaoActivity extends AppCompatActivity {
         } catch (Exception e) {
             Toast.makeText(this, "Não foi possível publicar agora.", Toast.LENGTH_SHORT).show();
             setPublicando(false);
+        }
+    }
+
+    private File criarArquivoTemporarioImagem(Uri uri) throws IOException {
+        File arquivo = new File(
+                getCacheDir(),
+                "forum_upload_" + System.currentTimeMillis() + ".jpg"
+        );
+
+        try (InputStream inputStream = getContentResolver().openInputStream(uri);
+             FileOutputStream outputStream = new FileOutputStream(arquivo)) {
+
+            if (inputStream == null) {
+                throw new IOException("InputStream nulo");
+            }
+
+            byte[] buffer = new byte[8192];
+            int bytesLidos;
+
+            while ((bytesLidos = inputStream.read(buffer)) != -1) {
+                outputStream.write(buffer, 0, bytesLidos);
+            }
+        }
+
+        return arquivo;
+    }
+
+    private void apagarArquivoTemporario(File arquivo) {
+        try {
+            if (arquivo != null && arquivo.exists()) {
+                arquivo.delete();
+            }
+        } catch (Exception ignored) {
         }
     }
 

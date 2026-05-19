@@ -5,11 +5,14 @@ import com.example.mapadointercambista.dto.request.CreateAgenciaRequestDto;
 import com.example.mapadointercambista.dto.request.IntercambistaUpdtRequestDto;
 import com.example.mapadointercambista.dto.request.LoginRequestDto;
 import com.example.mapadointercambista.dto.request.RegisterUserRequestDto;
+import com.example.mapadointercambista.dto.request.RespostaRequestDto;
 import com.example.mapadointercambista.dto.response.AgenciaResponseDto;
 import com.example.mapadointercambista.dto.response.DestinoResponseDto;
+import com.example.mapadointercambista.dto.response.ForumResponseDto;
 import com.example.mapadointercambista.dto.response.IntercambistaResponseDto;
 import com.example.mapadointercambista.dto.response.LoginResponseDto;
 import com.example.mapadointercambista.dto.response.RegisterUserResponseDto;
+import com.example.mapadointercambista.dto.response.RespostaResponseDto;
 
 import java.util.List;
 
@@ -82,7 +85,47 @@ public interface ApiService {
 
     @GET("intercambista/{username}")
     Call<IntercambistaResponseDto> getIntercambista(@Path("username") String username);
+    @GET("foruns")
+    Call<List<ForumResponseDto>> listarForuns();
 
+    @GET("foruns/{id}")
+    Call<ForumResponseDto> buscarForumPorId(@Path("id") String id);
+
+    @Multipart
+    @POST("foruns")
+    Call<ForumResponseDto> criarForum(
+            @Part("username") RequestBody username,
+            @Part("titulo") RequestBody titulo,
+            @Part("comentario") RequestBody comentario,
+            @Part MultipartBody.Part image
+    );
+
+    @PUT("foruns/{id}/like")
+    Call<ForumResponseDto> curtirForum(@Path("id") String id);
+
+    @PUT("foruns/{id}/deslike")
+    Call<ForumResponseDto> descurtirForum(@Path("id") String id);
+
+    @DELETE("foruns/{id}")
+    Call<Void> deletarForum(@Path("id") String id);
+
+    @GET("foruns/{idForum}/respostas")
+    Call<List<RespostaResponseDto>> listarRespostasPorForum(@Path("idForum") String idForum);
+
+    @POST("foruns/{idForum}/respostas")
+    Call<RespostaResponseDto> criarRespostaForum(
+            @Path("idForum") String idForum,
+            @Body RespostaRequestDto request
+    );
+
+    @PUT("respostas/{id}/like")
+    Call<RespostaResponseDto> curtirResposta(@Path("id") String id);
+
+    @PUT("respostas/{id}/deslike")
+    Call<RespostaResponseDto> descurtirResposta(@Path("id") String id);
+
+    @DELETE("respostas/{id}")
+    Call<Void> deletarResposta(@Path("id") String id);
     @PUT("intercambista")
     Call<IntercambistaResponseDto> updateIntercambista(@Body IntercambistaUpdtRequestDto request);
 

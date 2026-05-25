@@ -179,7 +179,7 @@ public class HomeAgenciaActivity extends AppCompatActivity {
         aplicarEstadoCarregando();
 
         ApiClient.getApiService(this)
-                .getPacotesPorAgencia(usernameAgencia.trim().toLowerCase())
+                .getPacotesPorAgencia(usernameAgencia.trim().toLowerCase(java.util.Locale.ROOT))
                 .enqueue(new Callback<List<DestinoResponseDto>>() {
                     @Override
                     public void onResponse(Call<List<DestinoResponseDto>> call,

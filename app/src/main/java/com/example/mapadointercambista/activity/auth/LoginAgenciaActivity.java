@@ -91,7 +91,7 @@ public class LoginAgenciaActivity extends AppCompatActivity {
     }
 
     private void validarELogar() {
-        String email = inputEmail.getText().toString().trim().toLowerCase();
+        String email = inputEmail.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
         String senha = inputSenha.getText().toString();
 
         if (email.isEmpty()) {
@@ -270,7 +270,7 @@ public class LoginAgenciaActivity extends AppCompatActivity {
     }
 
     private String normalizarUsername(String valor) {
-        return valor == null ? "" : valor.trim().toLowerCase();
+        return valor == null ? "" : valor.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private int dpToPx(int dp) {

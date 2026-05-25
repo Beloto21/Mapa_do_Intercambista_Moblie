@@ -210,7 +210,7 @@ public class NovaRespostaActivity extends AppCompatActivity {
     }
 
     private void publicarRespostaApi(String mensagem) {
-        String username = sessionManager.getUsernameUsuario();
+        String username = sessionManager.getUsernameAutorForum();
 
         if (InputSecurityUtils.isNullOrBlank(username)) {
             publicarRespostaLocal(mensagem);
@@ -252,9 +252,11 @@ public class NovaRespostaActivity extends AppCompatActivity {
     private void publicarRespostaLocal(String mensagem) {
         try {
             RespostaForum novaResposta = new RespostaForum(
-                    sessionManager.getNomeUsuario(),
+                    sessionManager.getNomeAutorForum(),
                     sessionManager.getEmailUsuario(),
-                    sessionManager.getFotoUsuario(),
+                    sessionManager.getUsernameAutorForum(),
+                    sessionManager.getFotoAutorForum(),
+                    sessionManager.isAutorAgenciaForum(),
                     mensagem,
                     TimeUtils.agora(),
                     0,

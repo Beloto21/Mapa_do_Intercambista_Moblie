@@ -24,6 +24,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.adapter.forum.RespostaForumAdapter;
+import com.example.mapadointercambista.dto.response.ForumResponseDto;
 import com.example.mapadointercambista.dto.response.RespostaResponseDto;
 import com.example.mapadointercambista.model.forum.ForumStorage;
 import com.example.mapadointercambista.model.forum.PostForum;
@@ -40,9 +41,11 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.imageview.ShapeableImageView;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -102,6 +105,8 @@ public class RespostasForumActivity extends AppCompatActivity {
             return;
         }
 
+        sincronizarAutorLogadoNoStorage();
+        sincronizarPostAtual();
         configurarLista();
         configurarCaixaResponder();
         configurarAcoesPostOriginal();
@@ -135,6 +140,7 @@ public class RespostasForumActivity extends AppCompatActivity {
         super.onResume();
         aplicarModoImersivo();
 
+        sincronizarAutorLogadoNoStorage();
         sincronizarPostAtual();
         configurarCaixaResponder();
         configurarAcoesPostOriginal();
@@ -214,7 +220,12 @@ public class RespostasForumActivity extends AppCompatActivity {
                 this,
                 postAtual.getId(),
                 respostasExibidas,
-                sessionManager.estaLogado()
+                sessionManager.estaLogado(),
+                () -> {
+                    sincronizarPostAtual();
+                    preencherPostOriginal();
+                    atualizarEstadoVazioRespostas();
+                }
         );
 
         listaRespostas.setAdapter(adapter);
@@ -267,6 +278,131 @@ public class RespostasForumActivity extends AppCompatActivity {
                 && !autorIdentificador.contains("@");
     }
 
+    private void curtirPostOriginalApi() {
+        ApiClient.getApiService(this)
+                .curtirForum(postAtual.getId())
+                .enqueue(new Callback<ForumResponseDto>() {
+                    @Override
+                    public void onResponse(Call<ForumResponseDto> call,
+                                           Response<ForumResponseDto> response) {
+                        if (!response.isSuccessful() || response.body() == null) {
+                            Toast.makeText(RespostasForumActivity.this, "Não foi possível curtir agora.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        PostForum atualizado = ForumApiMapper.mapearForum(response.body());
+                        if (atualizado == null) {
+                            Toast.makeText(RespostasForumActivity.this, "Resposta inválida da API.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        aplicarEstadoLocalAposReacaoPost(atualizado, true);
+                        salvarPostAtualizado(atualizado);
+                        recarregarPostAtual();
+                    }
+
+                    @Override
+                    public void onFailure(Call<ForumResponseDto> call, Throwable t) {
+                        Toast.makeText(RespostasForumActivity.this, "Falha ao sincronizar curtida.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void descurtirPostOriginalApi() {
+        ApiClient.getApiService(this)
+                .descurtirForum(postAtual.getId())
+                .enqueue(new Callback<ForumResponseDto>() {
+                    @Override
+                    public void onResponse(Call<ForumResponseDto> call,
+                                           Response<ForumResponseDto> response) {
+                        if (!response.isSuccessful() || response.body() == null) {
+                            Toast.makeText(RespostasForumActivity.this, "Não foi possível descurtir agora.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        PostForum atualizado = ForumApiMapper.mapearForum(response.body());
+                        if (atualizado == null) {
+                            Toast.makeText(RespostasForumActivity.this, "Resposta inválida da API.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        aplicarEstadoLocalAposReacaoPost(atualizado, false);
+                        salvarPostAtualizado(atualizado);
+                        recarregarPostAtual();
+                    }
+
+                    @Override
+                    public void onFailure(Call<ForumResponseDto> call, Throwable t) {
+                        Toast.makeText(RespostasForumActivity.this, "Falha ao sincronizar descurtida.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void aplicarEstadoLocalAposReacaoPost(PostForum atualizado, boolean like) {
+        atualizado.setRespostas(postAtual.getRespostas());
+        atualizado.setQuantidadeRespostasServidor(postAtual.getQuantidadeRespostas());
+        atualizado.setAutorUsername(postAtual.getAutorUsername());
+        atualizado.setAutorAgencia(postAtual.isAutorAgencia());
+
+        ArrayList<String> likes = new ArrayList<>(postAtual.getUsuariosLike() != null ? postAtual.getUsuariosLike() : new ArrayList<>());
+        ArrayList<String> dislikes = new ArrayList<>(postAtual.getUsuariosDislike() != null ? postAtual.getUsuariosDislike() : new ArrayList<>());
+
+        alternarReacaoLocal(likes, dislikes, sessionManager.getEmailUsuario(), like);
+
+        atualizado.setUsuariosLike(likes);
+        atualizado.setUsuariosDislike(dislikes);
+    }
+
+    private void salvarPostAtualizado(PostForum atualizado) {
+        List<PostForum> posts = forumStorage.carregarPosts();
+        boolean encontrou = false;
+
+        for (int i = 0; i < posts.size(); i++) {
+            PostForum post = posts.get(i);
+            if (post != null && atualizado.getId().equals(post.getId())) {
+                posts.set(i, atualizado);
+                encontrou = true;
+                break;
+            }
+        }
+
+        if (!encontrou) {
+            posts.add(0, atualizado);
+        }
+
+        forumStorage.salvarPosts(posts);
+        postAtual = atualizado;
+    }
+
+
+    private void alternarReacaoLocal(List<String> likes,
+                                     List<String> dislikes,
+                                     String email,
+                                     boolean like) {
+        if (likes == null || dislikes == null || email == null || email.trim().isEmpty()) {
+            return;
+        }
+
+        String emailNormalizado = email.trim().toLowerCase(java.util.Locale.ROOT);
+
+        if (like) {
+            if (likes.contains(emailNormalizado)) {
+                likes.remove(emailNormalizado);
+            } else {
+                likes.add(emailNormalizado);
+                dislikes.remove(emailNormalizado);
+            }
+            return;
+        }
+
+        if (dislikes.contains(emailNormalizado)) {
+            dislikes.remove(emailNormalizado);
+        } else {
+            dislikes.add(emailNormalizado);
+            likes.remove(emailNormalizado);
+        }
+    }
+
     private void configurarCaixaResponder() {
         if (sessionManager.estaLogado()) {
             textoResponder.setText("Escreva uma resposta para esta conversa");
@@ -312,10 +448,13 @@ public class RespostasForumActivity extends AppCompatActivity {
             v.setEnabled(false);
             AnimationUtils.playBounce(botaoLikePostOriginal);
 
-            boolean sucesso = forumStorage.toggleLikePost(postAtual.getId(), sessionManager.getEmailUsuario());
-
-            if (sucesso) {
-                recarregarPostAtual();
+            if (postAtualEhDaApi()) {
+                curtirPostOriginalApi();
+            } else {
+                boolean sucesso = forumStorage.toggleLikePost(postAtual.getId(), sessionManager.getEmailUsuario());
+                if (sucesso) {
+                    recarregarPostAtual();
+                }
             }
 
             v.postDelayed(() -> v.setEnabled(true), 250);
@@ -334,10 +473,13 @@ public class RespostasForumActivity extends AppCompatActivity {
             v.setEnabled(false);
             AnimationUtils.playBounce(botaoDislikePostOriginal);
 
-            boolean sucesso = forumStorage.toggleDislikePost(postAtual.getId(), sessionManager.getEmailUsuario());
-
-            if (sucesso) {
-                recarregarPostAtual();
+            if (postAtualEhDaApi()) {
+                descurtirPostOriginalApi();
+            } else {
+                boolean sucesso = forumStorage.toggleDislikePost(postAtual.getId(), sessionManager.getEmailUsuario());
+                if (sucesso) {
+                    recarregarPostAtual();
+                }
             }
 
             v.postDelayed(() -> v.setEnabled(true), 250);
@@ -382,9 +524,8 @@ public class RespostasForumActivity extends AppCompatActivity {
         }
 
         String autor = identificadorAutor.trim();
-
         String email = sessionManager.getEmailUsuario();
-        String username = sessionManager.getUsernameUsuario();
+        String username = sessionManager.getUsernameAutorForum();
 
         boolean mesmoEmail = email != null && autor.equalsIgnoreCase(email.trim());
         boolean mesmoUsername = username != null && autor.equalsIgnoreCase(username.trim());
@@ -546,7 +687,9 @@ public class RespostasForumActivity extends AppCompatActivity {
 
     private List<RespostaForum> mesclarRespostas(List<RespostaForum> respostasApi,
                                                  List<RespostaForum> respostasLocais) {
-        Map<String, RespostaForum> mapa = new LinkedHashMap<>();
+        Map<String, RespostaForum> respostasApiPorId = new LinkedHashMap<>();
+        List<RespostaForum> resultado = new ArrayList<>();
+        Set<String> idsAdicionados = new HashSet<>();
 
         if (respostasApi != null) {
             for (RespostaForum resposta : respostasApi) {
@@ -554,23 +697,63 @@ public class RespostasForumActivity extends AppCompatActivity {
                     continue;
                 }
 
-                mapa.put(resposta.getId(), resposta);
+                respostasApiPorId.put(resposta.getId(), resposta);
             }
         }
 
         if (respostasLocais != null) {
-            for (RespostaForum resposta : respostasLocais) {
-                if (resposta == null || isBlank(resposta.getId())) {
+            for (RespostaForum respostaLocal : respostasLocais) {
+                if (respostaLocal == null || isBlank(respostaLocal.getId())) {
                     continue;
                 }
 
-                if (!mapa.containsKey(resposta.getId())) {
-                    mapa.put(resposta.getId(), resposta);
+                RespostaForum respostaApi = respostasApiPorId.get(respostaLocal.getId());
+
+                if (respostaApi != null) {
+                    mesclarEstadoLocalNaRespostaApi(respostaApi, respostaLocal);
+                    resultado.add(respostaApi);
+                } else {
+                    resultado.add(respostaLocal);
+                }
+
+                idsAdicionados.add(respostaLocal.getId());
+            }
+        }
+
+        if (respostasApi != null) {
+            for (RespostaForum respostaApi : respostasApi) {
+                if (respostaApi == null || isBlank(respostaApi.getId())) {
+                    continue;
+                }
+
+                if (!idsAdicionados.contains(respostaApi.getId())) {
+                    resultado.add(respostaApi);
                 }
             }
         }
 
-        return new ArrayList<>(mapa.values());
+        return resultado;
+    }
+
+    private void mesclarEstadoLocalNaRespostaApi(RespostaForum respostaApi,
+                                                 RespostaForum respostaLocal) {
+        if (respostaApi == null || respostaLocal == null) {
+            return;
+        }
+
+        respostaApi.setNivel(respostaLocal.getNivel());
+        respostaApi.setVisivel(respostaLocal.isVisivel());
+        respostaApi.setTemRespostas(respostaLocal.isTemRespostas());
+
+        boolean temReacaoLocal = (respostaLocal.getUsuariosLike() != null && !respostaLocal.getUsuariosLike().isEmpty())
+                || (respostaLocal.getUsuariosDislike() != null && !respostaLocal.getUsuariosDislike().isEmpty());
+
+        if (temReacaoLocal) {
+            respostaApi.setUsuariosLike(respostaLocal.getUsuariosLike());
+            respostaApi.setUsuariosDislike(respostaLocal.getUsuariosDislike());
+            respostaApi.setLikesServidor(respostaLocal.getLikes());
+            respostaApi.setDislikesServidor(respostaLocal.getDislikes());
+        }
     }
 
     private void salvarRespostasNoStorage(List<RespostaForum> respostas) {
@@ -588,6 +771,7 @@ public class RespostasForumActivity extends AppCompatActivity {
 
             if (post.getId().equals(postAtual.getId())) {
                 post.setRespostas(respostas);
+                post.setQuantidadeRespostasServidor(respostas != null ? respostas.size() : 0);
                 encontrou = true;
                 break;
             }
@@ -595,10 +779,12 @@ public class RespostasForumActivity extends AppCompatActivity {
 
         if (!encontrou) {
             postAtual.setRespostas(respostas);
+            postAtual.setQuantidadeRespostasServidor(respostas != null ? respostas.size() : 0);
             posts.add(0, postAtual);
         }
 
         forumStorage.salvarPosts(posts);
+        sincronizarPostAtual();
     }
 
     private void garantirPostAtualNoStorage() {
@@ -611,6 +797,20 @@ public class RespostasForumActivity extends AppCompatActivity {
         }
 
         forumStorage.adicionarPost(postAtual);
+    }
+
+    private void sincronizarAutorLogadoNoStorage() {
+        if (forumStorage == null || sessionManager == null || !sessionManager.estaLogado()) {
+            return;
+        }
+
+        forumStorage.atualizarAutorNosPosts(
+                sessionManager.getEmailUsuario(),
+                sessionManager.getUsernameAutorForum(),
+                sessionManager.getNomeAutorForum(),
+                sessionManager.getFotoAutorForum(),
+                sessionManager.isAutorAgenciaForum()
+        );
     }
 
     private void atualizarEstadoVazioRespostas() {
@@ -730,16 +930,45 @@ public class RespostasForumActivity extends AppCompatActivity {
                 .setMessage("Tem certeza que deseja excluir esta publicação?")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Excluir", (dialog, which) -> {
-                    boolean sucesso = forumStorage.excluirPost(postAtual.getId());
-
-                    if (sucesso) {
-                        Toast.makeText(this, "Post excluído com sucesso.", Toast.LENGTH_SHORT).show();
-                        finish();
+                    if (postAtualEhDaApi()) {
+                        excluirPostOriginalApi();
                     } else {
-                        Toast.makeText(this, "Não foi possível excluir o post.", Toast.LENGTH_SHORT).show();
+                        excluirPostOriginalLocal();
                     }
                 })
                 .show();
+    }
+
+    private void excluirPostOriginalApi() {
+        ApiClient.getApiService(this)
+                .deletarForum(postAtual.getId())
+                .enqueue(new Callback<Void>() {
+                    @Override
+                    public void onResponse(Call<Void> call, Response<Void> response) {
+                        if (!response.isSuccessful()) {
+                            Toast.makeText(RespostasForumActivity.this, "Não foi possível excluir na API.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        excluirPostOriginalLocal();
+                    }
+
+                    @Override
+                    public void onFailure(Call<Void> call, Throwable t) {
+                        Toast.makeText(RespostasForumActivity.this, "Falha ao sincronizar exclusão.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void excluirPostOriginalLocal() {
+        boolean sucesso = forumStorage.excluirPost(postAtual.getId());
+
+        if (sucesso) {
+            Toast.makeText(this, "Post excluído com sucesso.", Toast.LENGTH_SHORT).show();
+            finish();
+        } else {
+            Toast.makeText(this, "Não foi possível excluir o post.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void recarregarPostAtual() {

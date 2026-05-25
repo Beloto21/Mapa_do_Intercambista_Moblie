@@ -28,7 +28,6 @@ import com.example.mapadointercambista.model.destino.Destino;
 import com.example.mapadointercambista.model.destino.DestinoStorage;
 import com.example.mapadointercambista.model.destino.FavoritosStorage;
 import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
-import com.example.mapadointercambista.model.pacote.PacoteRepository;
 import com.example.mapadointercambista.model.pacote.PacoteStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;

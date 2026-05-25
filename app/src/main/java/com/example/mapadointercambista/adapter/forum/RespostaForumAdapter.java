@@ -1,6 +1,5 @@
 package com.example.mapadointercambista.adapter.forum;
 
-import android.animation.ObjectAnimator;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -25,23 +24,36 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
 import com.example.mapadointercambista.R;
+import com.example.mapadointercambista.dto.response.RespostaResponseDto;
 import com.example.mapadointercambista.model.forum.ForumStorage;
 import com.example.mapadointercambista.model.forum.PostForum;
 import com.example.mapadointercambista.model.forum.RespostaForum;
 import com.example.mapadointercambista.model.user.SessionManager;
+import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.util.AnimationUtils;
 import com.example.mapadointercambista.util.AvatarUtils;
+import com.example.mapadointercambista.util.ForumApiMapper;
 import com.example.mapadointercambista.util.ForumLimits;
+import com.example.mapadointercambista.util.ForumReactionStorage;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.PerfilPublicoNavigator;
 import com.example.mapadointercambista.util.TimeUtils;
 import com.google.android.material.imageview.ShapeableImageView;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
+
 public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdapter.ViewHolder> {
+
+    public interface OnRespostasAlteradasListener {
+        void onRespostasAlteradas();
+    }
 
     private static final int MAX_NIVEL_VISUAL = 2;
     private static final int INDENT_DP = 10;
@@ -50,6 +62,8 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
     private final List<RespostaForum> lista;
     private final SessionManager sessionManager;
     private final ForumStorage forumStorage;
+    private final ForumReactionStorage reactionStorage;
+    private final OnRespostasAlteradasListener listener;
     private final LruCache<String, Bitmap> avatarCache = new LruCache<>(60);
     private int dpToPxInt(int dp) {
         return (int) TypedValue.applyDimension(
@@ -60,11 +74,21 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
     }
 
     public RespostaForumAdapter(Context context, String postId, List<RespostaForum> lista, boolean usuarioLogado) {
+        this(context, postId, lista, usuarioLogado, null);
+    }
+
+    public RespostaForumAdapter(Context context,
+                                String postId,
+                                List<RespostaForum> lista,
+                                boolean usuarioLogado,
+                                OnRespostasAlteradasListener listener) {
         this.context = context;
         this.postId = postId;
         this.lista = lista;
         this.sessionManager = new SessionManager(context);
         this.forumStorage = new ForumStorage(context);
+        this.reactionStorage = new ForumReactionStorage(context);
+        this.listener = listener;
         setHasStableIds(true);
     }
 
@@ -75,7 +99,9 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
 
         ShapeableImageView fotoPerfil;
         TextView nomeUsuario;
+        TextView textoUsernameResposta;
         TextView textoBadgeVoceResposta;
+        TextView textoBadgeAgenciaResposta;
         TextView tempo;
         TextView mensagem;
 
@@ -99,7 +125,9 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
 
             fotoPerfil = itemView.findViewById(R.id.fotoPerfilResposta);
             nomeUsuario = itemView.findViewById(R.id.nomeUsuarioResposta);
+            textoUsernameResposta = itemView.findViewById(R.id.textoUsernameResposta);
             textoBadgeVoceResposta = itemView.findViewById(R.id.textoBadgeVoceResposta);
+            textoBadgeAgenciaResposta = itemView.findViewById(R.id.textoBadgeAgenciaResposta);
             tempo = itemView.findViewById(R.id.textoTempoResposta);
             mensagem = itemView.findViewById(R.id.textoMensagemResposta);
 
@@ -135,6 +163,7 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
     @Override
     public void onBindViewHolder(@NonNull RespostaForumAdapter.ViewHolder holder, int position) {
         RespostaForum resposta = lista.get(position);
+        aplicarReacaoApiSalvaNoModelo(resposta);
 
         if (!resposta.isVisivel()) {
             holder.itemView.setVisibility(View.GONE);
@@ -161,10 +190,13 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
 
         holder.fotoPerfil.setOnClickListener(abrirPerfil);
         holder.nomeUsuario.setOnClickListener(abrirPerfil);
+        holder.textoUsernameResposta.setOnClickListener(abrirPerfil);
         holder.fotoPerfil.setClickable(true);
         holder.nomeUsuario.setClickable(true);
+        holder.textoUsernameResposta.setClickable(true);
 
         holder.nomeUsuario.setText(textoSeguro(resposta.getAutorNome(), "Usuário"));
+        aplicarUsernameAutor(holder.textoUsernameResposta, resposta);
         holder.tempo.setText(resposta.getTempoPostagem());
         holder.mensagem.setText(textoSeguro(resposta.getMensagem(), ""));
         holder.mensagem.setAlpha(resposta.getNivel() >= 3 ? 0.96f : 1f);
@@ -173,9 +205,11 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
         holder.textoDislikes.setText(String.valueOf(resposta.getDislikes()));
 
         boolean usuarioLogadoAgora = usuarioEstaLogado();
-        boolean ehAutor = usuarioLogadoAgora && autorEhUsuarioLogado(resposta.getAutorEmail());
+        boolean ehAutor = usuarioLogadoAgora && autorEhUsuarioLogado(resposta);
+        boolean ehAgencia = resposta.isAutorAgencia() || (ehAutor && sessionManager.isContaAgencia());
 
         holder.textoBadgeVoceResposta.setVisibility(ehAutor ? View.VISIBLE : View.GONE);
+        holder.textoBadgeAgenciaResposta.setVisibility(ehAgencia ? View.VISIBLE : View.GONE);
         holder.botaoOpcoesResposta.setVisibility(ehAutor ? View.VISIBLE : View.GONE);
         holder.botaoOpcoesResposta.setOnClickListener(v -> abrirMenuResposta(v, resposta));
 
@@ -205,20 +239,15 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
 
             AnimationUtils.playBounce(holder.botaoLike);
 
-            boolean sucesso = forumStorage.toggleLikeResposta(
-                    postId,
-                    resposta.getId(),
-                    sessionManager.getEmailUsuario()
-            );
-
-            if (sucesso) {
-                int posicao = holder.getAdapterPosition();
-                RespostaForum atualizada = buscarRespostaAtualizada(resposta.getId());
-
-                if (posicao != RecyclerView.NO_POSITION && atualizada != null) {
-                    lista.set(posicao, atualizada);
-                    notifyItemChanged(posicao);
+            if (deveUsarApi(resposta)) {
+                if (bloquearReacaoApiRespostaSeNecessario(resposta, true)) {
+                    v.setEnabled(true);
+                    return;
                 }
+
+                curtirRespostaApi(resposta, holder);
+            } else {
+                alternarLikeLocal(resposta, holder);
             }
 
             v.postDelayed(() -> v.setEnabled(true), 250);
@@ -235,20 +264,15 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
 
             AnimationUtils.playBounce(holder.botaoDislike);
 
-            boolean sucesso = forumStorage.toggleDislikeResposta(
-                    postId,
-                    resposta.getId(),
-                    sessionManager.getEmailUsuario()
-            );
-
-            if (sucesso) {
-                int posicao = holder.getAdapterPosition();
-                RespostaForum atualizada = buscarRespostaAtualizada(resposta.getId());
-
-                if (posicao != RecyclerView.NO_POSITION && atualizada != null) {
-                    lista.set(posicao, atualizada);
-                    notifyItemChanged(posicao);
+            if (deveUsarApi(resposta)) {
+                if (bloquearReacaoApiRespostaSeNecessario(resposta, false)) {
+                    v.setEnabled(true);
+                    return;
                 }
+
+                descurtirRespostaApi(resposta, holder);
+            } else {
+                alternarDislikeLocal(resposta, holder);
             }
 
             v.postDelayed(() -> v.setEnabled(true), 250);
@@ -289,18 +313,28 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
         }
     }
 
-    private boolean autorEhUsuarioLogado(String identificadorAutor) {
-        if (!usuarioEstaLogado() || identificadorAutor == null) {
+    private boolean autorEhUsuarioLogado(RespostaForum resposta) {
+        if (!usuarioEstaLogado() || resposta == null) {
             return false;
         }
 
-        String autor = identificadorAutor.trim();
+        String emailAutor = textoSeguro(resposta.getAutorEmail(), "");
+        String usernameAutor = textoSeguro(resposta.getAutorUsername(), "");
 
-        String email = sessionManager.getEmailUsuario();
-        String username = sessionManager.getUsernameUsuario();
+        if (usernameAutor.isEmpty() && !emailAutor.contains("@")) {
+            usernameAutor = emailAutor;
+        }
 
-        boolean mesmoEmail = email != null && autor.equalsIgnoreCase(email.trim());
-        boolean mesmoUsername = username != null && autor.equalsIgnoreCase(username.trim());
+        String emailLogado = textoSeguro(sessionManager.getEmailUsuario(), "");
+        String usernameLogado = textoSeguro(sessionManager.getUsernameAutorForum(), "");
+
+        boolean mesmoEmail = !emailAutor.isEmpty()
+                && !emailLogado.isEmpty()
+                && emailAutor.equalsIgnoreCase(emailLogado);
+
+        boolean mesmoUsername = !usernameAutor.isEmpty()
+                && !usernameLogado.isEmpty()
+                && normalizarUsername(usernameAutor).equals(normalizarUsername(usernameLogado));
 
         return mesmoEmail || mesmoUsername;
     }
@@ -358,6 +392,239 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
         return null;
     }
 
+    private void alternarLikeLocal(RespostaForum resposta, ViewHolder holder) {
+        boolean sucesso = forumStorage.toggleLikeResposta(
+                postId,
+                resposta.getId(),
+                sessionManager.getEmailUsuario()
+        );
+
+        if (sucesso) {
+            atualizarRespostaComStorage(resposta.getId(), holder);
+        }
+    }
+
+    private void alternarDislikeLocal(RespostaForum resposta, ViewHolder holder) {
+        boolean sucesso = forumStorage.toggleDislikeResposta(
+                postId,
+                resposta.getId(),
+                sessionManager.getEmailUsuario()
+        );
+
+        if (sucesso) {
+            atualizarRespostaComStorage(resposta.getId(), holder);
+        }
+    }
+
+    private void curtirRespostaApi(RespostaForum resposta, ViewHolder holder) {
+        ApiClient.getApiService(context)
+                .curtirResposta(resposta.getId())
+                .enqueue(new Callback<RespostaResponseDto>() {
+                    @Override
+                    public void onResponse(Call<RespostaResponseDto> call,
+                                           Response<RespostaResponseDto> response) {
+                        if (!response.isSuccessful() || response.body() == null) {
+                            Toast.makeText(context, "Não foi possível curtir agora.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        RespostaForum atualizada = ForumApiMapper.mapearResposta(response.body());
+                        if (atualizada == null) {
+                            Toast.makeText(context, "Resposta inválida da API.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        reactionStorage.salvarReacaoResposta(
+                                getUsuarioReacaoKey(),
+                                resposta.getId(),
+                                ForumReactionStorage.REACAO_LIKE
+                        );
+                        aplicarEstadoLocalAposReacao(atualizada, resposta, true);
+                        salvarEAtualizarResposta(atualizada, holder);
+                    }
+
+                    @Override
+                    public void onFailure(Call<RespostaResponseDto> call, Throwable t) {
+                        Toast.makeText(context, "Falha ao sincronizar curtida.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void descurtirRespostaApi(RespostaForum resposta, ViewHolder holder) {
+        ApiClient.getApiService(context)
+                .descurtirResposta(resposta.getId())
+                .enqueue(new Callback<RespostaResponseDto>() {
+                    @Override
+                    public void onResponse(Call<RespostaResponseDto> call,
+                                           Response<RespostaResponseDto> response) {
+                        if (!response.isSuccessful() || response.body() == null) {
+                            Toast.makeText(context, "Não foi possível descurtir agora.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        RespostaForum atualizada = ForumApiMapper.mapearResposta(response.body());
+                        if (atualizada == null) {
+                            Toast.makeText(context, "Resposta inválida da API.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        reactionStorage.salvarReacaoResposta(
+                                getUsuarioReacaoKey(),
+                                resposta.getId(),
+                                ForumReactionStorage.REACAO_DISLIKE
+                        );
+                        aplicarEstadoLocalAposReacao(atualizada, resposta, false);
+                        salvarEAtualizarResposta(atualizada, holder);
+                    }
+
+                    @Override
+                    public void onFailure(Call<RespostaResponseDto> call, Throwable t) {
+                        Toast.makeText(context, "Falha ao sincronizar descurtida.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void aplicarEstadoLocalAposReacao(RespostaForum atualizada,
+                                              RespostaForum anterior,
+                                              boolean like) {
+        atualizada.setNivel(anterior.getNivel());
+        atualizada.setVisivel(anterior.isVisivel());
+        atualizada.setTemRespostas(anterior.isTemRespostas());
+        atualizada.setAutorUsername(anterior.getAutorUsername());
+        atualizada.setAutorAgencia(anterior.isAutorAgencia());
+
+        ArrayList<String> likes = new ArrayList<>(anterior.getUsuariosLike() != null ? anterior.getUsuariosLike() : new ArrayList<>());
+        ArrayList<String> dislikes = new ArrayList<>(anterior.getUsuariosDislike() != null ? anterior.getUsuariosDislike() : new ArrayList<>());
+
+        alternarReacaoLocal(likes, dislikes, sessionManager.getEmailUsuario(), like);
+
+        atualizada.setUsuariosLike(likes);
+        atualizada.setUsuariosDislike(dislikes);
+    }
+
+    private void salvarEAtualizarResposta(RespostaForum atualizada, ViewHolder holder) {
+        List<PostForum> posts = forumStorage.carregarPosts();
+
+        for (PostForum post : posts) {
+            if (post == null || !postId.equals(post.getId()) || post.getRespostas() == null) {
+                continue;
+            }
+
+            for (int i = 0; i < post.getRespostas().size(); i++) {
+                RespostaForum resposta = post.getRespostas().get(i);
+                if (resposta != null && atualizada.getId().equals(resposta.getId())) {
+                    post.getRespostas().set(i, atualizada);
+                    forumStorage.salvarPosts(posts);
+                    atualizarRespostaNaLista(atualizada, holder);
+                    notificarRespostasAlteradas();
+                    return;
+                }
+            }
+        }
+    }
+
+    private void atualizarRespostaComStorage(String respostaId, ViewHolder holder) {
+        RespostaForum atualizada = buscarRespostaAtualizada(respostaId);
+        if (atualizada != null) {
+            atualizarRespostaNaLista(atualizada, holder);
+        }
+    }
+
+    private void atualizarRespostaNaLista(RespostaForum atualizada, ViewHolder holder) {
+        int posicao = holder.getAdapterPosition();
+
+        if (posicao != RecyclerView.NO_POSITION
+                && posicao < lista.size()
+                && atualizada.getId().equals(lista.get(posicao).getId())) {
+            lista.set(posicao, atualizada);
+            notifyItemChanged(posicao);
+            return;
+        }
+
+        for (int i = 0; i < lista.size(); i++) {
+            RespostaForum resposta = lista.get(i);
+            if (resposta != null && atualizada.getId().equals(resposta.getId())) {
+                lista.set(i, atualizada);
+                notifyItemChanged(i);
+                return;
+            }
+        }
+    }
+
+
+    private boolean deveUsarApi(RespostaForum resposta) {
+        if (!sessionManager.isModoApi()
+                || resposta == null
+                || resposta.getNivel() != 0
+                || resposta.getAutorEmail() == null) {
+            return false;
+        }
+
+        return !resposta.getAutorEmail().contains("@");
+    }
+
+    private void alternarReacaoLocal(List<String> likes,
+                                     List<String> dislikes,
+                                     String email,
+                                     boolean like) {
+        if (likes == null || dislikes == null || email == null || email.trim().isEmpty()) {
+            return;
+        }
+
+        String emailNormalizado = email.trim().toLowerCase(java.util.Locale.ROOT);
+
+        if (like) {
+            if (likes.contains(emailNormalizado)) {
+                likes.remove(emailNormalizado);
+            } else {
+                likes.add(emailNormalizado);
+                dislikes.remove(emailNormalizado);
+            }
+            return;
+        }
+
+        if (dislikes.contains(emailNormalizado)) {
+            dislikes.remove(emailNormalizado);
+        } else {
+            dislikes.add(emailNormalizado);
+            likes.remove(emailNormalizado);
+        }
+    }
+
+    private String normalizarUsername(String username) {
+        if (username == null) {
+            return "";
+        }
+
+        String valor = username.trim().toLowerCase(java.util.Locale.ROOT);
+        if (valor.startsWith("@")) {
+            valor = valor.substring(1);
+        }
+        return valor;
+    }
+
+    private void aplicarUsernameAutor(TextView textView, RespostaForum resposta) {
+        if (textView == null || resposta == null) {
+            return;
+        }
+
+        String handle = resposta.getAutorHandle();
+
+        if (handle.isEmpty()) {
+            String identificador = textoSeguro(resposta.getAutorEmail(), "");
+            if (!identificador.contains("@") && !identificador.isEmpty()) {
+                handle = identificador.startsWith("@") ? identificador : "@" + identificador;
+            }
+        }
+
+        if (handle.isEmpty()) {
+            textView.setVisibility(View.GONE);
+        } else {
+            textView.setText(handle);
+            textView.setVisibility(View.VISIBLE);
+        }
+    }
+
     private void aplicarAvatar(ShapeableImageView imageView, String fotoUri, String nomeAutor) {
         imageView.setImageTintList(null);
 
@@ -372,7 +639,7 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
         }
 
         String chaveCache = nomeAutor != null && !nomeAutor.trim().isEmpty()
-                ? nomeAutor.trim().toLowerCase()
+                ? nomeAutor.trim().toLowerCase(java.util.Locale.ROOT)
                 : "avatar_padrao_resposta";
 
         Bitmap avatar = avatarCache.get(chaveCache);
@@ -469,9 +736,11 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
                     }
 
                     RespostaForum novaResposta = new RespostaForum(
-                            sessionManager.getNomeUsuario(),
+                            sessionManager.getNomeAutorForum(),
                             sessionManager.getEmailUsuario(),
-                            sessionManager.getFotoUsuario(),
+                            sessionManager.getUsernameAutorForum(),
+                            sessionManager.getFotoAutorForum(),
+                            sessionManager.isAutorAgenciaForum(),
                             texto,
                             TimeUtils.agora(),
                             respostaPai.getNivel() + 1,
@@ -579,16 +848,45 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
                 .setMessage("Tem certeza que deseja excluir esta resposta?")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Excluir", (dialog, which) -> {
-                    boolean sucesso = forumStorage.excluirResposta(postId, resposta.getId());
-
-                    if (sucesso) {
-                        Toast.makeText(context, "Resposta excluída com sucesso.", Toast.LENGTH_SHORT).show();
-                        atualizarLista();
+                    if (deveUsarApi(resposta)) {
+                        excluirRespostaApi(resposta);
                     } else {
-                        Toast.makeText(context, "Não foi possível excluir a resposta.", Toast.LENGTH_SHORT).show();
+                        excluirRespostaLocal(resposta);
                     }
                 })
                 .show();
+    }
+
+    private void excluirRespostaApi(RespostaForum resposta) {
+        ApiClient.getApiService(context)
+                .deletarResposta(resposta.getId())
+                .enqueue(new Callback<Void>() {
+                    @Override
+                    public void onResponse(Call<Void> call, Response<Void> response) {
+                        if (!response.isSuccessful()) {
+                            Toast.makeText(context, "Não foi possível excluir na API.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        excluirRespostaLocal(resposta);
+                    }
+
+                    @Override
+                    public void onFailure(Call<Void> call, Throwable t) {
+                        Toast.makeText(context, "Falha ao sincronizar exclusão.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void excluirRespostaLocal(RespostaForum resposta) {
+        boolean sucesso = forumStorage.excluirResposta(postId, resposta.getId());
+
+        if (sucesso) {
+            Toast.makeText(context, "Resposta excluída com sucesso.", Toast.LENGTH_SHORT).show();
+            atualizarLista();
+        } else {
+            Toast.makeText(context, "Não foi possível excluir a resposta.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private boolean temFilhasVisiveis(int posicaoPai, int nivelPai) {
@@ -611,6 +909,7 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
         PostForum postAtualizado = forumStorage.buscarPostPorId(postId);
         if (postAtualizado != null) {
             atualizarDadosPreservandoVisibilidade(postAtualizado.getRespostas());
+            notificarRespostasAlteradas();
         }
     }
 
@@ -692,9 +991,102 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
         notifyDataSetChanged();
     }
 
+    private void notificarRespostasAlteradas() {
+        if (listener != null) {
+            listener.onRespostasAlteradas();
+        }
+    }
+
     private String textoSeguro(String valor, String fallback) {
         String texto = InputSecurityUtils.sanitizeUserText(valor);
         return texto.isEmpty() ? fallback : texto;
+    }
+
+    private boolean bloquearReacaoApiRespostaSeNecessario(RespostaForum resposta, boolean tentandoCurtir) {
+        String reacaoAtual = reactionStorage.getReacaoResposta(
+                getUsuarioReacaoKey(),
+                resposta != null ? resposta.getId() : ""
+        );
+
+        if (ForumReactionStorage.REACAO_LIKE.equals(reacaoAtual)) {
+            Toast.makeText(
+                    context,
+                    tentandoCurtir
+                            ? "Você já curtiu esta resposta."
+                            : "Você já curtiu esta resposta. No momento não é possível trocar a reação.",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return true;
+        }
+
+        if (ForumReactionStorage.REACAO_DISLIKE.equals(reacaoAtual)) {
+            Toast.makeText(
+                    context,
+                    tentandoCurtir
+                            ? "Você já descurtiu esta resposta. No momento não é possível trocar a reação."
+                            : "Você já descurtiu esta resposta.",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return true;
+        }
+
+        return false;
+    }
+
+    private void aplicarReacaoApiSalvaNoModelo(RespostaForum resposta) {
+        if (!deveUsarApi(resposta) || resposta == null || resposta.getId() == null) {
+            return;
+        }
+
+        String reacaoAtual = reactionStorage.getReacaoResposta(getUsuarioReacaoKey(), resposta.getId());
+
+        if (ForumReactionStorage.REACAO_NENHUMA.equals(reacaoAtual)) {
+            return;
+        }
+
+        String email = normalizarEmail(sessionManager.getEmailUsuario());
+
+        if (email.isEmpty()) {
+            return;
+        }
+
+        ArrayList<String> likes = new ArrayList<>(
+                resposta.getUsuariosLike() != null ? resposta.getUsuariosLike() : new ArrayList<>()
+        );
+
+        ArrayList<String> dislikes = new ArrayList<>(
+                resposta.getUsuariosDislike() != null ? resposta.getUsuariosDislike() : new ArrayList<>()
+        );
+
+        if (ForumReactionStorage.REACAO_LIKE.equals(reacaoAtual)) {
+            if (!likes.contains(email)) {
+                likes.add(email);
+            }
+            dislikes.remove(email);
+        } else if (ForumReactionStorage.REACAO_DISLIKE.equals(reacaoAtual)) {
+            if (!dislikes.contains(email)) {
+                dislikes.add(email);
+            }
+            likes.remove(email);
+        }
+
+        resposta.setUsuariosLike(likes);
+        resposta.setUsuariosDislike(dislikes);
+    }
+
+    private String getUsuarioReacaoKey() {
+        String email = normalizarEmail(sessionManager.getEmailUsuario());
+
+        if (!email.isEmpty()) {
+            return email;
+        }
+
+        String username = sessionManager.getUsernameAutorForum();
+        return username != null ? username.trim().toLowerCase(java.util.Locale.ROOT) : "";
+    }
+
+    private String normalizarEmail(String email) {
+        return email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     @Override

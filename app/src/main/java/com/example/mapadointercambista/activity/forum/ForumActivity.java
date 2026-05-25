@@ -23,9 +23,11 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.adapter.forum.PostForumAdapter;
 import com.example.mapadointercambista.dto.response.ForumResponseDto;
+import com.example.mapadointercambista.dto.response.RespostaResponseDto;
 import com.example.mapadointercambista.model.forum.ForumRepository;
 import com.example.mapadointercambista.model.forum.ForumStorage;
 import com.example.mapadointercambista.model.forum.PostForum;
+import com.example.mapadointercambista.model.forum.RespostaForum;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.network.ApiClient;
@@ -38,9 +40,11 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -165,6 +169,8 @@ public class ForumActivity extends AppCompatActivity {
     }
 
     private void carregarPosts() {
+        sincronizarAutorLogadoNoStorage();
+
         if (sessionManager.estaLogado() && sessionManager.isModoApi()) {
             carregarPostsHibridoApiLocal();
         } else {
@@ -258,6 +264,7 @@ public class ForumActivity extends AppCompatActivity {
                         postsOriginais.addAll(postsMesclados);
 
                         aplicarBuscaEOrdenacao();
+                        carregarContadoresRespostasApi(postsMesclados);
                     }
 
                     @Override
@@ -284,11 +291,27 @@ public class ForumActivity extends AppCompatActivity {
 
     private List<PostForum> mesclarPostsApiELocais(List<PostForum> postsApi, List<PostForum> postsLocais) {
         Map<String, PostForum> mapa = new LinkedHashMap<>();
+        Map<String, PostForum> locaisPorId = new LinkedHashMap<>();
+
+        if (postsLocais != null) {
+            for (PostForum postLocal : postsLocais) {
+                if (postLocal == null || isBlank(postLocal.getId())) {
+                    continue;
+                }
+
+                locaisPorId.put(postLocal.getId(), postLocal);
+            }
+        }
 
         if (postsApi != null) {
             for (PostForum post : postsApi) {
                 if (post == null || isBlank(post.getId())) {
                     continue;
+                }
+
+                PostForum local = locaisPorId.get(post.getId());
+                if (local != null) {
+                    mesclarEstadoLocalNoPostApi(post, local);
                 }
 
                 mapa.put(post.getId(), post);
@@ -308,6 +331,173 @@ public class ForumActivity extends AppCompatActivity {
         }
 
         return new ArrayList<>(mapa.values());
+    }
+
+    private void mesclarEstadoLocalNoPostApi(PostForum postApi, PostForum postLocal) {
+        if (postApi == null || postLocal == null) {
+            return;
+        }
+
+        if (postLocal.getRespostas() != null && !postLocal.getRespostas().isEmpty()) {
+            postApi.setRespostas(postLocal.getRespostas());
+            postApi.setQuantidadeRespostasServidor(Math.max(
+                    postApi.getQuantidadeRespostas(),
+                    postLocal.getQuantidadeRespostas()
+            ));
+        }
+
+        boolean temReacaoLocal = (postLocal.getUsuariosLike() != null && !postLocal.getUsuariosLike().isEmpty())
+                || (postLocal.getUsuariosDislike() != null && !postLocal.getUsuariosDislike().isEmpty());
+
+        if (temReacaoLocal) {
+            postApi.setUsuariosLike(postLocal.getUsuariosLike());
+            postApi.setUsuariosDislike(postLocal.getUsuariosDislike());
+            postApi.setLikesServidor(postLocal.getLikes());
+            postApi.setDislikesServidor(postLocal.getDislikes());
+        }
+    }
+
+    private void carregarContadoresRespostasApi(List<PostForum> posts) {
+        if (posts == null || posts.isEmpty() || !sessionManager.estaLogado() || !sessionManager.isModoApi()) {
+            return;
+        }
+
+        for (PostForum post : posts) {
+            if (!postEhDaApi(post)) {
+                continue;
+            }
+
+            ApiClient.getApiService(this)
+                    .listarRespostasPorForum(post.getId())
+                    .enqueue(new Callback<List<RespostaResponseDto>>() {
+                        @Override
+                        public void onResponse(Call<List<RespostaResponseDto>> call,
+                                               Response<List<RespostaResponseDto>> response) {
+                            if (!response.isSuccessful() || response.body() == null) {
+                                return;
+                            }
+
+                            List<RespostaForum> respostasApi = ForumApiMapper.mapearRespostas(response.body());
+                            PostForum local = forumStorage.buscarPostPorId(post.getId());
+                            List<RespostaForum> respostasLocais = local != null
+                                    ? local.getRespostas()
+                                    : post.getRespostas();
+                            List<RespostaForum> respostasMescladas = mesclarRespostasApiELocais(
+                                    respostasApi,
+                                    respostasLocais
+                            );
+
+                            atualizarRespostasDoPost(post.getId(), respostasMescladas);
+                        }
+
+                        @Override
+                        public void onFailure(Call<List<RespostaResponseDto>> call, Throwable t) {
+                            // Mantém o contador local quando a API não responde.
+                        }
+                    });
+        }
+    }
+
+    private List<RespostaForum> mesclarRespostasApiELocais(List<RespostaForum> respostasApi,
+                                                           List<RespostaForum> respostasLocais) {
+        Map<String, RespostaForum> respostasApiPorId = new LinkedHashMap<>();
+        List<RespostaForum> resultado = new ArrayList<>();
+        Set<String> idsAdicionados = new HashSet<>();
+
+        if (respostasApi != null) {
+            for (RespostaForum respostaApi : respostasApi) {
+                if (respostaApi == null || isBlank(respostaApi.getId())) {
+                    continue;
+                }
+
+                respostasApiPorId.put(respostaApi.getId(), respostaApi);
+            }
+        }
+
+        if (respostasLocais != null) {
+            for (RespostaForum respostaLocal : respostasLocais) {
+                if (respostaLocal == null || isBlank(respostaLocal.getId())) {
+                    continue;
+                }
+
+                RespostaForum respostaApi = respostasApiPorId.get(respostaLocal.getId());
+                if (respostaApi != null) {
+                    respostaApi.setNivel(respostaLocal.getNivel());
+                    respostaApi.setVisivel(respostaLocal.isVisivel());
+                    respostaApi.setTemRespostas(respostaLocal.isTemRespostas());
+                    resultado.add(respostaApi);
+                } else {
+                    resultado.add(respostaLocal);
+                }
+
+                idsAdicionados.add(respostaLocal.getId());
+            }
+        }
+
+        if (respostasApi != null) {
+            for (RespostaForum respostaApi : respostasApi) {
+                if (respostaApi == null || isBlank(respostaApi.getId())) {
+                    continue;
+                }
+
+                if (!idsAdicionados.contains(respostaApi.getId())) {
+                    resultado.add(respostaApi);
+                }
+            }
+        }
+
+        return resultado;
+    }
+
+    private void atualizarRespostasDoPost(String postId, List<RespostaForum> respostas) {
+        List<PostForum> posts = forumStorage.carregarPosts();
+        boolean alterouStorage = false;
+
+        for (PostForum post : posts) {
+            if (post != null && postId.equals(post.getId())) {
+                post.setRespostas(respostas);
+                post.setQuantidadeRespostasServidor(respostas != null ? respostas.size() : 0);
+                alterouStorage = true;
+                break;
+            }
+        }
+
+        if (alterouStorage) {
+            forumStorage.salvarPosts(posts);
+        }
+
+        for (PostForum post : postsOriginais) {
+            if (post != null && postId.equals(post.getId())) {
+                post.setRespostas(respostas);
+                post.setQuantidadeRespostasServidor(respostas != null ? respostas.size() : 0);
+                break;
+            }
+        }
+
+        aplicarBuscaEOrdenacao();
+    }
+
+    private boolean postEhDaApi(PostForum post) {
+        if (post == null || isBlank(post.getId())) {
+            return false;
+        }
+
+        String autor = post.getAutorEmail();
+        return autor != null && !autor.trim().isEmpty() && !autor.contains("@");
+    }
+
+    private void sincronizarAutorLogadoNoStorage() {
+        if (forumStorage == null || sessionManager == null || !sessionManager.estaLogado()) {
+            return;
+        }
+
+        forumStorage.atualizarAutorNosPosts(
+                sessionManager.getEmailUsuario(),
+                sessionManager.getUsernameAutorForum(),
+                sessionManager.getNomeAutorForum(),
+                sessionManager.getFotoAutorForum(),
+                sessionManager.isAutorAgenciaForum()
+        );
     }
 
     private boolean isBlank(String valor) {
@@ -372,12 +562,12 @@ public class ForumActivity extends AppCompatActivity {
 
     private void aplicarBuscaEOrdenacao() {
         List<PostForum> filtrados = new ArrayList<>();
-        String busca = InputSecurityUtils.sanitizeSearchText(textoBusca, MAX_BUSCA).toLowerCase();
+        String busca = InputSecurityUtils.sanitizeSearchText(textoBusca, MAX_BUSCA).toLowerCase(java.util.Locale.ROOT);
 
         for (PostForum post : postsOriginais) {
-            String autor = textoSeguro(post.getAutorNome()).toLowerCase();
-            String titulo = textoSeguro(post.getTitulo()).toLowerCase();
-            String mensagem = textoSeguro(post.getMensagem()).toLowerCase();
+            String autor = textoSeguro(post.getAutorNome()).toLowerCase(java.util.Locale.ROOT);
+            String titulo = textoSeguro(post.getTitulo()).toLowerCase(java.util.Locale.ROOT);
+            String mensagem = textoSeguro(post.getMensagem()).toLowerCase(java.util.Locale.ROOT);
 
             if (busca.isEmpty()
                     || autor.contains(busca)
@@ -430,7 +620,8 @@ public class ForumActivity extends AppCompatActivity {
 
     private void abrirBottomSheetFiltrosForum() {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
-        View view = LayoutInflater.from(this).inflate(R.layout.bottom_sheet_filtros_forum, null);
+        android.view.ViewGroup root = findViewById(android.R.id.content);
+        View view = LayoutInflater.from(this).inflate(R.layout.bottom_sheet_filtros_forum, root, false);
         dialog.setContentView(view);
 
         View bottomSheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);

@@ -121,8 +121,8 @@ public class SessionManager {
         String razaoSocialSegura = valorSeguro(razaoSocial);
         String nomeFantasiaSeguro = valorSeguro(nomeFantasia);
         String cnpjSeguro = valorSeguro(cnpj).replaceAll("\\D", "");
-        String usernameSeguro = valorSeguro(username).toLowerCase();
-        String emailSeguro = valorSeguro(email).toLowerCase();
+        String usernameSeguro = valorSeguro(username).toLowerCase(java.util.Locale.ROOT);
+        String emailSeguro = valorSeguro(email).toLowerCase(java.util.Locale.ROOT);
 
         if (emailSeguro.isEmpty() || usernameSeguro.isEmpty() || cnpjSeguro.isEmpty()) {
             return false;
@@ -168,7 +168,7 @@ public class SessionManager {
     }
 
     public boolean fazerLoginAgenciaLocal(String email, String senha) {
-        String emailSeguro = valorSeguro(email).toLowerCase();
+        String emailSeguro = valorSeguro(email).toLowerCase(java.util.Locale.ROOT);
 
         if (emailSeguro.isEmpty()) {
             return false;
@@ -241,7 +241,7 @@ public class SessionManager {
                                        String razaoSocial,
                                        String cnpj) {
         editor.putString(KEY_EMAIL_LOGADO, valorSeguro(email));
-        editor.putString(KEY_API_AGENCIA_USERNAME, valorSeguro(username).toLowerCase());
+        editor.putString(KEY_API_AGENCIA_USERNAME, valorSeguro(username).toLowerCase(java.util.Locale.ROOT));
         editor.putString(KEY_API_AGENCIA_NOME_FANTASIA, valorSeguro(nomeFantasia));
         editor.putString(KEY_API_AGENCIA_RAZAO_SOCIAL, valorSeguro(razaoSocial));
         editor.putString(KEY_API_AGENCIA_CNPJ, valorSeguro(cnpj));
@@ -290,7 +290,7 @@ public class SessionManager {
 
         limparCachePerfilApi();
 
-        editor.putString(KEY_EMAIL_LOGADO, valorSeguro(email).toLowerCase());
+        editor.putString(KEY_EMAIL_LOGADO, valorSeguro(email).toLowerCase(java.util.Locale.ROOT));
         editor.putString(KEY_TOKEN, valorSeguro(token));
         editor.putLong(KEY_TOKEN_EXPIRATION, expirationTime);
         editor.putString(KEY_AUTH_MODE, AUTH_MODE_API);
@@ -303,7 +303,7 @@ public class SessionManager {
 
         limparCachePerfilAgenciaApi();
 
-        editor.putString(KEY_EMAIL_LOGADO, valorSeguro(email).toLowerCase());
+        editor.putString(KEY_EMAIL_LOGADO, valorSeguro(email).toLowerCase(java.util.Locale.ROOT));
         editor.putString(KEY_TOKEN, valorSeguro(token));
         editor.putLong(KEY_TOKEN_EXPIRATION, expirationTime);
         editor.putString(KEY_AUTH_MODE, AUTH_MODE_API);
@@ -321,7 +321,7 @@ public class SessionManager {
         }
 
         editor.putString(KEY_API_NOME, valorSeguro(nome));
-        editor.putString(KEY_API_USERNAME, valorSeguro(username).toLowerCase());
+        editor.putString(KEY_API_USERNAME, valorSeguro(username).toLowerCase(java.util.Locale.ROOT));
         editor.putString(KEY_API_SOBRENOME, valorSeguro(sobrenome));
         editor.putInt(KEY_API_IDADE, Math.max(idade, 0));
         editor.putString(KEY_ACCOUNT_TYPE, ACCOUNT_TYPE_USER);
@@ -334,7 +334,7 @@ public class SessionManager {
     }
 
     public boolean usernameAgenciaDisponivelLocalmente(String usernameDesejado) {
-        String usernameSeguro = valorSeguro(usernameDesejado).toLowerCase();
+        String usernameSeguro = valorSeguro(usernameDesejado).toLowerCase(java.util.Locale.ROOT);
 
         if (usernameSeguro.isEmpty()) {
             return false;
@@ -373,7 +373,7 @@ public class SessionManager {
         }
 
         String emailLogado = agenciaLogada.getEmail();
-        String usernameSeguro = valorSeguro(novoUsername).toLowerCase();
+        String usernameSeguro = valorSeguro(novoUsername).toLowerCase(java.util.Locale.ROOT);
 
         if (emailLogado.isEmpty() || usernameSeguro.isEmpty()) {
             return false;
@@ -433,7 +433,7 @@ public class SessionManager {
                                                String cnpj) {
         editor.putString(KEY_API_AGENCIA_RAZAO_SOCIAL, valorSeguro(razaoSocial));
         editor.putString(KEY_API_AGENCIA_NOME_FANTASIA, valorSeguro(nomeFantasia));
-        editor.putString(KEY_API_AGENCIA_USERNAME, valorSeguro(novoUsername).toLowerCase());
+        editor.putString(KEY_API_AGENCIA_USERNAME, valorSeguro(novoUsername).toLowerCase(java.util.Locale.ROOT));
         editor.putString(KEY_API_AGENCIA_CNPJ, valorSeguro(cnpj));
         editor.putString(KEY_ACCOUNT_TYPE, ACCOUNT_TYPE_AGENCIA);
         editor.apply();
@@ -444,7 +444,7 @@ public class SessionManager {
         String email = getEmailSessaoAtual();
 
         if (!email.isEmpty()) {
-            editor.putString(KEY_LOCAL_AGENCIA_FOTO_PREFIX + email.toLowerCase(), fotoSegura);
+            editor.putString(KEY_LOCAL_AGENCIA_FOTO_PREFIX + email.toLowerCase(java.util.Locale.ROOT), fotoSegura);
         }
 
         editor.putString(KEY_API_AGENCIA_FOTO_URI, fotoSegura);
@@ -456,7 +456,7 @@ public class SessionManager {
         String email = getEmailSessaoAtual();
 
         if (!email.isEmpty()) {
-            String fotoLocal = prefs.getString(KEY_LOCAL_AGENCIA_FOTO_PREFIX + email.toLowerCase(), "");
+            String fotoLocal = prefs.getString(KEY_LOCAL_AGENCIA_FOTO_PREFIX + email.toLowerCase(java.util.Locale.ROOT), "");
             if (fotoLocal != null && !fotoLocal.trim().isEmpty()) {
                 return fotoLocal;
             }
@@ -466,9 +466,44 @@ public class SessionManager {
         return fotoApi != null ? fotoApi : "";
     }
 
+    public String getNomeAutorForum() {
+        if (isContaAgencia()) {
+            String nomeFantasia = getAgenciaNomeFantasia();
+            if (nomeFantasia != null && !nomeFantasia.trim().isEmpty()) {
+                return nomeFantasia.trim();
+            }
+
+            String razaoSocial = getAgenciaRazaoSocial();
+            if (razaoSocial != null && !razaoSocial.trim().isEmpty()) {
+                return razaoSocial.trim();
+            }
+
+            return "Agência";
+        }
+
+        return getNomeUsuario();
+    }
+
+    public String getUsernameAutorForum() {
+        String username = isContaAgencia() ? getAgenciaUsername() : getUsernameUsuario();
+        return username != null ? username.trim().toLowerCase(java.util.Locale.ROOT) : "";
+    }
+
+    public String getFotoAutorForum() {
+        if (isContaAgencia()) {
+            return normalizarUrlArquivoApi(getFotoAgencia());
+        }
+
+        return getFotoUsuario();
+    }
+
+    public boolean isAutorAgenciaForum() {
+        return isContaAgencia();
+    }
+
     public void entrarComGoogle(String nomeCompleto, String email, String fotoUri) {
         String nomeSeguro = valorSeguro(nomeCompleto);
-        String emailSeguro = valorSeguro(email).toLowerCase();
+        String emailSeguro = valorSeguro(email).toLowerCase(java.util.Locale.ROOT);
         String fotoSegura = valorSeguro(fotoUri);
 
         if (emailSeguro.isEmpty()) {
@@ -544,9 +579,9 @@ public class SessionManager {
         String base;
 
         if (primeiroNome != null && !primeiroNome.trim().isEmpty()) {
-            base = primeiroNome.trim().toLowerCase();
+            base = primeiroNome.trim().toLowerCase(java.util.Locale.ROOT);
         } else if (email != null && email.contains("@")) {
-            base = email.substring(0, email.indexOf("@")).toLowerCase();
+            base = email.substring(0, email.indexOf("@")).toLowerCase(java.util.Locale.ROOT);
         } else {
             base = "usuario";
         }
@@ -566,7 +601,7 @@ public class SessionManager {
     private String gerarUsernameDisponivelLocalmente(String base,
                                                      List<Usuario> usuarios,
                                                      String emailDoUsuarioAtual) {
-        String usernameBase = valorSeguro(base).toLowerCase();
+        String usernameBase = valorSeguro(base).toLowerCase(java.util.Locale.ROOT);
         if (usernameBase.isEmpty()) {
             usernameBase = "usuario";
         }
@@ -814,9 +849,12 @@ public class SessionManager {
 
         if (urlSegura.startsWith("content://")
                 || urlSegura.startsWith("file://")
-                || urlSegura.startsWith("http://")
                 || urlSegura.startsWith("https://")) {
             return urlSegura;
+        }
+
+        if (urlSegura.startsWith("http://")) {
+            return "";
         }
 
         String baseUrl = BuildConfig.API_BASE_URL;
@@ -861,7 +899,7 @@ public class SessionManager {
                 }
 
                 if (usuario.getUsername().trim().isEmpty() && username != null && !username.trim().isEmpty()) {
-                    usuario.setUsername(username.trim().toLowerCase());
+                    usuario.setUsername(username.trim().toLowerCase(java.util.Locale.ROOT));
                     alterado = true;
                 }
 
@@ -881,7 +919,7 @@ public class SessionManager {
         usuarios.add(new Usuario(
                 valorSeguro(nome),
                 valorSeguro(sobrenome),
-                valorSeguro(username).toLowerCase(),
+                valorSeguro(username).toLowerCase(java.util.Locale.ROOT),
                 Math.max(idade, 0),
                 valorSeguro(email),
                 senhaHash,
@@ -1005,8 +1043,8 @@ public class SessionManager {
     }
 
     public void atualizarUsernameUsuario(String usernameAtual, String novoUsername) {
-        String atualSeguro = valorSeguro(usernameAtual).toLowerCase();
-        String novoSeguro = valorSeguro(novoUsername).toLowerCase();
+        String atualSeguro = valorSeguro(usernameAtual).toLowerCase(java.util.Locale.ROOT);
+        String novoSeguro = valorSeguro(novoUsername).toLowerCase(java.util.Locale.ROOT);
 
         if (novoSeguro.isEmpty()) {
             return;
@@ -1041,7 +1079,7 @@ public class SessionManager {
     }
 
     public boolean usernameDisponivelLocalmente(String usernameDesejado) {
-        String usernameSeguro = valorSeguro(usernameDesejado).toLowerCase();
+        String usernameSeguro = valorSeguro(usernameDesejado).toLowerCase(java.util.Locale.ROOT);
         if (usernameSeguro.isEmpty()) {
             return false;
         }

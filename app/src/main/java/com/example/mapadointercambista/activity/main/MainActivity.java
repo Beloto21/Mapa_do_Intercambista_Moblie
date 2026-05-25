@@ -26,7 +26,6 @@ import androidx.viewpager2.widget.ViewPager2;
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.activity.auth.LoginActivity;
 import com.example.mapadointercambista.activity.chatbot.ChatbotActivity;
-import com.example.mapadointercambista.activity.destinos.DestinosActivity;
 import com.example.mapadointercambista.activity.forum.ForumActivity;
 import com.example.mapadointercambista.activity.pacotes.PacotesActivity;
 import com.example.mapadointercambista.adapter.destino.DestinoAdapter;
@@ -41,7 +40,6 @@ import com.example.mapadointercambista.model.forum.ForumRepository;
 import com.example.mapadointercambista.model.forum.ForumStorage;
 import com.example.mapadointercambista.model.forum.PostForum;
 import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
-import com.example.mapadointercambista.model.pacote.PacoteRepository;
 import com.example.mapadointercambista.model.pacote.PacoteStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
@@ -390,7 +388,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void aplicarBuscaHome() {
         String busca = textoBuscaAtual != null
-                ? textoBuscaAtual.trim().toLowerCase()
+                ? textoBuscaAtual.trim().toLowerCase(java.util.Locale.ROOT)
                 : "";
 
         favoritosHome.clear();
@@ -528,7 +526,7 @@ public class MainActivity extends AppCompatActivity {
 
     private String textoSeguro(String valor) {
         return InputSecurityUtils.sanitizeUserText(
-                valor != null ? valor.toLowerCase() : ""
+                valor != null ? valor.toLowerCase(java.util.Locale.ROOT) : ""
         );
     }
 

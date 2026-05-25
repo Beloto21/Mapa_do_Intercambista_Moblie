@@ -38,7 +38,7 @@ public class RegisterUserRequestDto {
             return "usuario_temp";
         }
 
-        String base = email.trim().toLowerCase();
+        String base = email.trim().toLowerCase(java.util.Locale.ROOT);
         int arroba = base.indexOf("@");
         if (arroba > 0) {
             base = base.substring(0, arroba);

@@ -7,7 +7,6 @@ import com.example.mapadointercambista.BuildConfig;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.OkHttpClient;
-import okhttp3.logging.HttpLoggingInterceptor;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
@@ -25,14 +24,6 @@ public class ApiClient {
                     .connectTimeout(15, TimeUnit.SECONDS)
                     .readTimeout(15, TimeUnit.SECONDS)
                     .writeTimeout(15, TimeUnit.SECONDS);
-
-            if (BuildConfig.DEBUG) {
-                HttpLoggingInterceptor logging = new HttpLoggingInterceptor();
-
-                // Melhor evitar BODY em auth, mas se precisar depurar muito, use temporariamente.
-                logging.setLevel(HttpLoggingInterceptor.Level.BASIC);
-                clientBuilder.addInterceptor(logging);
-            }
 
             retrofit = new Retrofit.Builder()
                     .baseUrl(BASE_URL)

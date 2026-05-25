@@ -372,7 +372,7 @@ public class ChatbotKnowledgeBase {
                 .replaceAll("[\\p{InCombiningDiacriticalMarks}]", "");
 
         return normalizado
-                .toLowerCase()
+                .toLowerCase(java.util.Locale.ROOT)
                 .replaceAll("[^a-z0-9\\s]", " ")
                 .replaceAll("\\s+", " ")
                 .trim();

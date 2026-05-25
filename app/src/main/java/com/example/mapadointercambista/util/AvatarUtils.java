@@ -12,7 +12,7 @@ public class AvatarUtils {
     private static final LruCache<String, Bitmap> avatarCache = new LruCache<>(60);
 
     public static Bitmap criarAvatarComInicial(Context context, String nome, int tamanhoPx) {
-        String chave = (nome != null ? nome.trim().toLowerCase() : "sem_nome") + "_" + tamanhoPx;
+        String chave = (nome != null ? nome.trim().toLowerCase(java.util.Locale.ROOT) : "sem_nome") + "_" + tamanhoPx;
 
         Bitmap emCache = avatarCache.get(chave);
         if (emCache != null && !emCache.isRecycled()) {
@@ -48,7 +48,7 @@ public class AvatarUtils {
             return "?";
         }
 
-        return String.valueOf(nome.trim().toUpperCase().charAt(0));
+        return String.valueOf(nome.trim().toUpperCase(java.util.Locale.ROOT).charAt(0));
     }
 
     private static int corPeloNome(String nome) {

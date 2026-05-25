@@ -26,19 +26,27 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.activity.forum.RespostasForumActivity;
+import com.example.mapadointercambista.dto.response.ForumResponseDto;
 import com.example.mapadointercambista.model.forum.ForumStorage;
 import com.example.mapadointercambista.model.forum.PostForum;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.util.AnimationUtils;
 import com.example.mapadointercambista.util.AvatarImageUtils;
-import com.example.mapadointercambista.util.AvatarUtils;
+import com.example.mapadointercambista.util.ForumApiMapper;
+import com.example.mapadointercambista.util.ForumReactionStorage;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.PerfilPublicoNavigator;
 import com.example.mapadointercambista.util.TransitionHelper;
+import com.example.mapadointercambista.network.ApiClient;
 import com.google.android.material.imageview.ShapeableImageView;
 import com.example.mapadointercambista.activity.forum.NovaPublicacaoActivity;
 
+import java.util.ArrayList;
 import java.util.List;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.ViewHolder> {
 
@@ -47,6 +55,7 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
     private final boolean modoCompleto;
     private final SessionManager sessionManager;
     private final ForumStorage forumStorage;
+    private final ForumReactionStorage reactionStorage;
     private final LruCache<String, Bitmap> avatarCache = new LruCache<>(50);
 
     public PostForumAdapter(Context context, List<PostForum> lista, boolean modoCompleto) {
@@ -55,13 +64,16 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
         this.modoCompleto = modoCompleto;
         this.sessionManager = new SessionManager(context);
         this.forumStorage = new ForumStorage(context);
+        this.reactionStorage = new ForumReactionStorage(context);
         setHasStableIds(true);
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
         ShapeableImageView fotoPerfil;
         TextView usuario;
+        TextView textoUsernamePost;
         TextView textoBadgeVocePost;
+        TextView textoBadgeAgenciaPost;
         TextView textoTituloPost;
         TextView mensagem;
         TextView textoTempoPostagem;
@@ -82,7 +94,9 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
             super(itemView);
             fotoPerfil = itemView.findViewById(R.id.fotoPerfil);
             usuario = itemView.findViewById(R.id.nomeUsuario);
+            textoUsernamePost = itemView.findViewById(R.id.textoUsernamePost);
             textoBadgeVocePost = itemView.findViewById(R.id.textoBadgeVocePost);
+            textoBadgeAgenciaPost = itemView.findViewById(R.id.textoBadgeAgenciaPost);
             textoTituloPost = itemView.findViewById(R.id.textoTituloPost);
             mensagem = itemView.findViewById(R.id.textoMensagem);
             textoTempoPostagem = itemView.findViewById(R.id.textoTempoPostagem);
@@ -120,8 +134,10 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
     @Override
     public void onBindViewHolder(@NonNull PostForumAdapter.ViewHolder holder, int position) {
         PostForum post = lista.get(position);
+        aplicarReacaoApiSalvaNoModelo(post);
 
         holder.usuario.setText(textoSeguro(post.getAutorNome(), "Usuário"));
+        aplicarUsernameAutor(holder.textoUsernamePost, post);
         holder.textoTituloPost.setText(textoSeguro(post.getTitulo(), "Sem título"));
         holder.mensagem.setText(textoSeguro(post.getMensagem(), ""));
         holder.textoTempoPostagem.setText("· " + post.getTempoPostagem());
@@ -139,13 +155,17 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
 
         holder.fotoPerfil.setOnClickListener(abrirPerfil);
         holder.usuario.setOnClickListener(abrirPerfil);
+        holder.textoUsernamePost.setOnClickListener(abrirPerfil);
         holder.fotoPerfil.setClickable(true);
         holder.usuario.setClickable(true);
+        holder.textoUsernamePost.setClickable(true);
         aplicarImagemPost(holder, post);
 
-        boolean ehAutor = modoCompleto && autorEhUsuarioLogado(post.getAutorEmail());
+        boolean ehAutor = modoCompleto && autorEhUsuarioLogado(post);
+        boolean ehAgencia = post.isAutorAgencia() || (ehAutor && sessionManager.isContaAgencia());
 
         holder.textoBadgeVocePost.setVisibility(ehAutor ? View.VISIBLE : View.GONE);
+        holder.textoBadgeAgenciaPost.setVisibility(ehAgencia ? View.VISIBLE : View.GONE);
         holder.botaoOpcoesPost.setVisibility(ehAutor ? View.VISIBLE : View.GONE);
         holder.botaoOpcoesPost.setOnClickListener(v -> abrirMenuPost(v, post));
 
@@ -178,15 +198,15 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
 
             AnimationUtils.playBounce(holder.botaoLikeContainer);
 
-            boolean sucesso = forumStorage.toggleLikePost(post.getId(), sessionManager.getEmailUsuario());
-            if (sucesso) {
-                int posicao = holder.getAdapterPosition();
-                PostForum atualizado = buscarPostAtualizado(post.getId());
-
-                if (posicao != RecyclerView.NO_POSITION && atualizado != null) {
-                    lista.set(posicao, atualizado);
-                    notifyItemChanged(posicao);
+            if (deveUsarApi(post)) {
+                if (bloquearReacaoApiPostSeNecessario(post, true)) {
+                    v.setEnabled(true);
+                    return;
                 }
+
+                curtirPostApi(post, holder);
+            } else {
+                alternarLikeLocal(post, holder);
             }
 
             v.postDelayed(() -> v.setEnabled(true), 250);
@@ -203,15 +223,15 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
 
             AnimationUtils.playBounce(holder.botaoDislikeContainer);
 
-            boolean sucesso = forumStorage.toggleDislikePost(post.getId(), sessionManager.getEmailUsuario());
-            if (sucesso) {
-                int posicao = holder.getAdapterPosition();
-                PostForum atualizado = buscarPostAtualizado(post.getId());
-
-                if (posicao != RecyclerView.NO_POSITION && atualizado != null) {
-                    lista.set(posicao, atualizado);
-                    notifyItemChanged(posicao);
+            if (deveUsarApi(post)) {
+                if (bloquearReacaoApiPostSeNecessario(post, false)) {
+                    v.setEnabled(true);
+                    return;
                 }
+
+                descurtirPostApi(post, holder);
+            } else {
+                alternarDislikeLocal(post, holder);
             }
 
             v.postDelayed(() -> v.setEnabled(true), 250);
@@ -229,20 +249,249 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
         });
     }
 
-    private boolean autorEhUsuarioLogado(String identificadorAutor) {
-        if (!sessionManager.estaLogado() || identificadorAutor == null) {
+    private boolean autorEhUsuarioLogado(PostForum post) {
+        if (!sessionManager.estaLogado() || post == null) {
             return false;
         }
 
-        String autor = identificadorAutor.trim();
+        String emailAutor = textoSeguro(post.getAutorEmail(), "");
+        String usernameAutor = textoSeguro(post.getAutorUsername(), "");
 
-        String email = sessionManager.getEmailUsuario();
-        String username = sessionManager.getUsernameUsuario();
+        if (usernameAutor.isEmpty() && !emailAutor.contains("@")) {
+            usernameAutor = emailAutor;
+        }
 
-        boolean mesmoEmail = email != null && autor.equalsIgnoreCase(email.trim());
-        boolean mesmoUsername = username != null && autor.equalsIgnoreCase(username.trim());
+        String emailLogado = textoSeguro(sessionManager.getEmailUsuario(), "");
+        String usernameLogado = textoSeguro(sessionManager.getUsernameAutorForum(), "");
+
+        boolean mesmoEmail = !emailAutor.isEmpty()
+                && !emailLogado.isEmpty()
+                && emailAutor.equalsIgnoreCase(emailLogado);
+
+        boolean mesmoUsername = !usernameAutor.isEmpty()
+                && !usernameLogado.isEmpty()
+                && normalizarUsername(usernameAutor).equals(normalizarUsername(usernameLogado));
 
         return mesmoEmail || mesmoUsername;
+    }
+
+    private void alternarLikeLocal(PostForum post, ViewHolder holder) {
+        boolean sucesso = forumStorage.toggleLikePost(post.getId(), sessionManager.getEmailUsuario());
+        if (sucesso) {
+            atualizarItemComStorage(post.getId(), holder);
+        }
+    }
+
+    private void alternarDislikeLocal(PostForum post, ViewHolder holder) {
+        boolean sucesso = forumStorage.toggleDislikePost(post.getId(), sessionManager.getEmailUsuario());
+        if (sucesso) {
+            atualizarItemComStorage(post.getId(), holder);
+        }
+    }
+
+    private void curtirPostApi(PostForum post, ViewHolder holder) {
+        ApiClient.getApiService(context)
+                .curtirForum(post.getId())
+                .enqueue(new Callback<ForumResponseDto>() {
+                    @Override
+                    public void onResponse(Call<ForumResponseDto> call,
+                                           Response<ForumResponseDto> response) {
+                        if (!response.isSuccessful() || response.body() == null) {
+                            Toast.makeText(context, "Não foi possível curtir agora.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        PostForum atualizado = ForumApiMapper.mapearForum(response.body());
+                        if (atualizado == null) {
+                            Toast.makeText(context, "Resposta inválida da API.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        reactionStorage.salvarReacaoPost(
+                                getUsuarioReacaoKey(),
+                                post.getId(),
+                                ForumReactionStorage.REACAO_LIKE
+                        );
+                        aplicarEstadoLocalAposReacao(atualizado, post, true);
+
+                        salvarEAtualizarItem(atualizado, holder);
+                    }
+
+                    @Override
+                    public void onFailure(Call<ForumResponseDto> call, Throwable t) {
+                        Toast.makeText(context, "Falha ao sincronizar curtida.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void descurtirPostApi(PostForum post, ViewHolder holder) {
+        ApiClient.getApiService(context)
+                .descurtirForum(post.getId())
+                .enqueue(new Callback<ForumResponseDto>() {
+                    @Override
+                    public void onResponse(Call<ForumResponseDto> call,
+                                           Response<ForumResponseDto> response) {
+                        if (!response.isSuccessful() || response.body() == null) {
+                            Toast.makeText(context, "Não foi possível descurtir agora.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        PostForum atualizado = ForumApiMapper.mapearForum(response.body());
+                        if (atualizado == null) {
+                            Toast.makeText(context, "Resposta inválida da API.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        reactionStorage.salvarReacaoPost(
+                                getUsuarioReacaoKey(),
+                                post.getId(),
+                                ForumReactionStorage.REACAO_DISLIKE
+                        );
+
+                        aplicarEstadoLocalAposReacao(atualizado, post, false);
+                        salvarEAtualizarItem(atualizado, holder);
+                    }
+
+                    @Override
+                    public void onFailure(Call<ForumResponseDto> call, Throwable t) {
+                        Toast.makeText(context, "Falha ao sincronizar descurtida.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void aplicarEstadoLocalAposReacao(PostForum atualizado, PostForum anterior, boolean like) {
+        atualizado.setRespostas(anterior.getRespostas());
+        atualizado.setQuantidadeRespostasServidor(anterior.getQuantidadeRespostas());
+        atualizado.setAutorUsername(anterior.getAutorUsername());
+        atualizado.setAutorAgencia(anterior.isAutorAgencia());
+
+        ArrayList<String> likes = new ArrayList<>(anterior.getUsuariosLike() != null ? anterior.getUsuariosLike() : new ArrayList<>());
+        ArrayList<String> dislikes = new ArrayList<>(anterior.getUsuariosDislike() != null ? anterior.getUsuariosDislike() : new ArrayList<>());
+
+        alternarReacaoLocal(likes, dislikes, sessionManager.getEmailUsuario(), like);
+
+        atualizado.setUsuariosLike(likes);
+        atualizado.setUsuariosDislike(dislikes);
+    }
+
+    private void salvarEAtualizarItem(PostForum atualizado, ViewHolder holder) {
+        List<PostForum> posts = forumStorage.carregarPosts();
+        boolean encontrou = false;
+
+        for (int i = 0; i < posts.size(); i++) {
+            PostForum post = posts.get(i);
+            if (post != null && atualizado.getId().equals(post.getId())) {
+                posts.set(i, atualizado);
+                encontrou = true;
+                break;
+            }
+        }
+
+        if (!encontrou) {
+            posts.add(0, atualizado);
+        }
+
+        forumStorage.salvarPosts(posts);
+        atualizarItemNaLista(atualizado, holder);
+    }
+
+    private void atualizarItemComStorage(String postId, ViewHolder holder) {
+        PostForum atualizado = buscarPostAtualizado(postId);
+        if (atualizado != null) {
+            atualizarItemNaLista(atualizado, holder);
+        }
+    }
+
+    private void atualizarItemNaLista(PostForum atualizado, ViewHolder holder) {
+        int posicao = holder.getAdapterPosition();
+
+        if (posicao != RecyclerView.NO_POSITION
+                && posicao < lista.size()
+                && atualizado.getId().equals(lista.get(posicao).getId())) {
+            lista.set(posicao, atualizado);
+            notifyItemChanged(posicao);
+            return;
+        }
+
+        for (int i = 0; i < lista.size(); i++) {
+            PostForum post = lista.get(i);
+            if (post != null && atualizado.getId().equals(post.getId())) {
+                lista.set(i, atualizado);
+                notifyItemChanged(i);
+                return;
+            }
+        }
+    }
+
+
+    private boolean deveUsarApi(PostForum post) {
+        if (!sessionManager.isModoApi() || post == null || post.getAutorEmail() == null) {
+            return false;
+        }
+
+        return !post.getAutorEmail().contains("@");
+    }
+
+    private void alternarReacaoLocal(List<String> likes,
+                                     List<String> dislikes,
+                                     String email,
+                                     boolean like) {
+        if (likes == null || dislikes == null || email == null || email.trim().isEmpty()) {
+            return;
+        }
+
+        String emailNormalizado = email.trim().toLowerCase(java.util.Locale.ROOT);
+
+        if (like) {
+            if (likes.contains(emailNormalizado)) {
+                likes.remove(emailNormalizado);
+            } else {
+                likes.add(emailNormalizado);
+                dislikes.remove(emailNormalizado);
+            }
+            return;
+        }
+
+        if (dislikes.contains(emailNormalizado)) {
+            dislikes.remove(emailNormalizado);
+        } else {
+            dislikes.add(emailNormalizado);
+            likes.remove(emailNormalizado);
+        }
+    }
+
+    private String normalizarUsername(String username) {
+        if (username == null) {
+            return "";
+        }
+
+        String valor = username.trim().toLowerCase(java.util.Locale.ROOT);
+        if (valor.startsWith("@")) {
+            valor = valor.substring(1);
+        }
+        return valor;
+    }
+
+    private void aplicarUsernameAutor(TextView textView, PostForum post) {
+        if (textView == null || post == null) {
+            return;
+        }
+
+        String handle = post.getAutorHandle();
+
+        if (handle.isEmpty()) {
+            String identificador = textoSeguro(post.getAutorEmail(), "");
+            if (!identificador.contains("@") && !identificador.isEmpty()) {
+                handle = identificador.startsWith("@") ? identificador : "@" + identificador;
+            }
+        }
+
+        if (handle.isEmpty()) {
+            textView.setVisibility(View.GONE);
+        } else {
+            textView.setText(handle);
+            textView.setVisibility(View.VISIBLE);
+        }
     }
 
     private void aplicarImagemPost(ViewHolder holder, PostForum post) {
@@ -368,16 +617,45 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
                 .setMessage("Tem certeza que deseja excluir esta publicação?")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Excluir", (dialog, which) -> {
-                    boolean sucesso = forumStorage.excluirPost(post.getId());
-
-                    if (sucesso) {
-                        Toast.makeText(context, "Post excluído com sucesso.", Toast.LENGTH_SHORT).show();
-                        atualizarListaCompleta();
+                    if (deveUsarApi(post)) {
+                        excluirPostApi(post);
                     } else {
-                        Toast.makeText(context, "Erro ao excluir post.", Toast.LENGTH_SHORT).show();
+                        excluirPostLocal(post);
                     }
                 })
                 .show();
+    }
+
+    private void excluirPostApi(PostForum post) {
+        ApiClient.getApiService(context)
+                .deletarForum(post.getId())
+                .enqueue(new Callback<Void>() {
+                    @Override
+                    public void onResponse(Call<Void> call, Response<Void> response) {
+                        if (!response.isSuccessful()) {
+                            Toast.makeText(context, "Não foi possível excluir na API.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        excluirPostLocal(post);
+                    }
+
+                    @Override
+                    public void onFailure(Call<Void> call, Throwable t) {
+                        Toast.makeText(context, "Falha ao sincronizar exclusão.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void excluirPostLocal(PostForum post) {
+        boolean sucesso = forumStorage.excluirPost(post.getId());
+
+        if (sucesso) {
+            Toast.makeText(context, "Post excluído com sucesso.", Toast.LENGTH_SHORT).show();
+            atualizarListaCompleta();
+        } else {
+            Toast.makeText(context, "Erro ao excluir post.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private PostForum buscarPostAtualizado(String postId) {
@@ -400,6 +678,93 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
     private String textoSeguro(String valor, String fallback) {
         String texto = InputSecurityUtils.sanitizeUserText(valor);
         return texto.isEmpty() ? fallback : texto;
+    }
+
+    private boolean bloquearReacaoApiPostSeNecessario(PostForum post, boolean tentandoCurtir) {
+        String reacaoAtual = reactionStorage.getReacaoPost(
+                getUsuarioReacaoKey(),
+                post != null ? post.getId() : ""
+        );
+
+        if (ForumReactionStorage.REACAO_LIKE.equals(reacaoAtual)) {
+            Toast.makeText(
+                    context,
+                    tentandoCurtir
+                            ? "Você já curtiu este post."
+                            : "Você já curtiu este post. No momento não é possível trocar a reação.",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return true;
+        }
+
+        if (ForumReactionStorage.REACAO_DISLIKE.equals(reacaoAtual)) {
+            Toast.makeText(
+                    context,
+                    tentandoCurtir
+                            ? "Você já descurtiu este post. No momento não é possível trocar a reação."
+                            : "Você já descurtiu este post.",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return true;
+        }
+
+        return false;
+    }
+
+    private void aplicarReacaoApiSalvaNoModelo(PostForum post) {
+        if (!deveUsarApi(post) || post == null || post.getId() == null) {
+            return;
+        }
+
+        String reacaoAtual = reactionStorage.getReacaoPost(getUsuarioReacaoKey(), post.getId());
+
+        if (ForumReactionStorage.REACAO_NENHUMA.equals(reacaoAtual)) {
+            return;
+        }
+
+        String email = normalizarEmail(sessionManager.getEmailUsuario());
+
+        if (email.isEmpty()) {
+            return;
+        }
+
+        ArrayList<String> likes = new ArrayList<>(
+                post.getUsuariosLike() != null ? post.getUsuariosLike() : new ArrayList<>()
+        );
+
+        ArrayList<String> dislikes = new ArrayList<>(
+                post.getUsuariosDislike() != null ? post.getUsuariosDislike() : new ArrayList<>()
+        );
+
+        if (ForumReactionStorage.REACAO_LIKE.equals(reacaoAtual)) {
+            if (!likes.contains(email)) {
+                likes.add(email);
+            }
+            dislikes.remove(email);
+        } else if (ForumReactionStorage.REACAO_DISLIKE.equals(reacaoAtual)) {
+            if (!dislikes.contains(email)) {
+                dislikes.add(email);
+            }
+            likes.remove(email);
+        }
+
+        post.setUsuariosLike(likes);
+        post.setUsuariosDislike(dislikes);
+    }
+
+    private String getUsuarioReacaoKey() {
+        String email = normalizarEmail(sessionManager.getEmailUsuario());
+
+        if (!email.isEmpty()) {
+            return email;
+        }
+
+        String username = sessionManager.getUsernameAutorForum();
+        return username != null ? username.trim().toLowerCase(java.util.Locale.ROOT) : "";
+    }
+
+    private String normalizarEmail(String email) {
+        return email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     @Override

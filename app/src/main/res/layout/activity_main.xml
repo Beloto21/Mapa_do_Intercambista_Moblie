@@ -88,7 +88,12 @@
                         android:layout_weight="1"
                         android:background="@null"
                         android:hint="Buscar destinos, idiomas ou temas do fórum"
+                        android:importantForAutofill="no"
+                        android:imeOptions="actionSearch"
+                        android:inputType="text|textNoSuggestions"
+                        android:maxLines="1"
                         android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
                         android:textColor="@color/text_primary"
                         android:textColorHint="@color/text_secondary"
                         android:textSize="13sp" />

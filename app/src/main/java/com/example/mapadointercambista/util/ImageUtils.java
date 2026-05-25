@@ -14,7 +14,7 @@ public class ImageUtils {
             return 0;
         }
 
-        String chave = nomeImagem.trim().toLowerCase();
+        String chave = nomeImagem.trim().toLowerCase(java.util.Locale.ROOT);
 
         Integer cached = drawableCache.get(chave);
         if (cached != null) {

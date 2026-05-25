@@ -283,7 +283,7 @@ public class NovaPublicacaoActivity extends AppCompatActivity {
     }
 
     private void publicarPostApi(String titulo, String mensagem) {
-        String username = sessionManager.getUsernameUsuario();
+        String username = sessionManager.getUsernameAutorForum();
 
         if (InputSecurityUtils.isNullOrBlank(username)) {
             publicarPostLocal(titulo, mensagem);
@@ -351,9 +351,11 @@ public class NovaPublicacaoActivity extends AppCompatActivity {
     private void publicarPostLocal(String titulo, String mensagem) {
         try {
             PostForum novoPost = new PostForum(
-                    sessionManager.getNomeUsuario(),
+                    sessionManager.getNomeAutorForum(),
                     sessionManager.getEmailUsuario(),
-                    sessionManager.getFotoUsuario(),
+                    sessionManager.getUsernameAutorForum(),
+                    sessionManager.getFotoAutorForum(),
+                    sessionManager.isAutorAgenciaForum(),
                     titulo,
                     mensagem,
                     imagemSelecionadaUri,

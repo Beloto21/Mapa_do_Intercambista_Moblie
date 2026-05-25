@@ -198,7 +198,7 @@ public class ContaActivity extends AppCompatActivity {
 
         sincronizandoPerfil = true;
 
-        ApiClient.getApiService(this).getAgencia(username.trim().toLowerCase())
+        ApiClient.getApiService(this).getAgencia(username.trim().toLowerCase(java.util.Locale.ROOT))
                 .enqueue(new Callback<AgenciaResponseDto>() {
                     @Override
                     public void onResponse(Call<AgenciaResponseDto> call,
@@ -274,6 +274,7 @@ public class ContaActivity extends AppCompatActivity {
                         }
 
                         sessionManager.salvarFotoUsuario(uriSelecionada.toString());
+                        sincronizarAutorUsuarioNoForum();
                         preencherDadosUsuario();
                         Toast.makeText(this, "Foto atualizada localmente.", Toast.LENGTH_SHORT).show();
 
@@ -320,7 +321,7 @@ public class ContaActivity extends AppCompatActivity {
 
         Toast.makeText(this, "Enviando foto da agência...", Toast.LENGTH_SHORT).show();
 
-        ApiClient.getApiService(this).uploadFotoAgencia(username.trim().toLowerCase(), imagemPart)
+        ApiClient.getApiService(this).uploadFotoAgencia(username.trim().toLowerCase(java.util.Locale.ROOT), imagemPart)
                 .enqueue(new Callback<AgenciaResponseDto>() {
                     @Override
                     public void onResponse(Call<AgenciaResponseDto> call,
@@ -452,6 +453,7 @@ public class ContaActivity extends AppCompatActivity {
                         }
 
                         sessionManager.salvarFotoUsuario(normalizarUrlArquivoApi(urlFoto));
+                        sincronizarAutorUsuarioNoForum();
                         preencherDadosUsuario();
 
                         Toast.makeText(
@@ -543,8 +545,12 @@ public class ContaActivity extends AppCompatActivity {
 
         String urlSegura = url.trim();
 
-        if (urlSegura.startsWith("http://") || urlSegura.startsWith("https://")) {
+        if (urlSegura.startsWith("https://")) {
             return urlSegura;
+        }
+
+        if (urlSegura.startsWith("http://")) {
+            return "";
         }
 
         String baseUrl = BuildConfig.API_BASE_URL;
@@ -879,7 +885,7 @@ public class ContaActivity extends AppCompatActivity {
             textoEmailUsuarioConta.setText("Conta comercial ativa");
         }
 
-        textoUsernameConta.setText(!isBlank(username) ? "@" + username.trim().toLowerCase() : "@agencia");
+        textoUsernameConta.setText(!isBlank(username) ? "@" + username.trim().toLowerCase(java.util.Locale.ROOT) : "@agencia");
         textoIdadeConta.setText(!isBlank(cnpj) ? "CNPJ: " + cnpj : "CNPJ não informado");
 
         Glide.with(this).clear(imagemPerfilConta);
@@ -1094,16 +1100,12 @@ public class ContaActivity extends AppCompatActivity {
                 new CredentialManagerCallback<Void, ClearCredentialException>() {
                     @Override
                     public void onResult(Void result) {
-                        android.util.Log.d("SESSION_DEBUG", "Credential Manager limpo com sucesso.");
+                        // Estado de credenciais limpo.
                     }
 
                     @Override
                     public void onError(@NonNull ClearCredentialException e) {
-                        android.util.Log.e(
-                                "SESSION_DEBUG",
-                                "Erro ao limpar Credential Manager: " + e.getClass().getSimpleName(),
-                                e
-                        );
+                        // Falha silenciosa: a sessao local ja foi encerrada.
                     }
                 }
         );
@@ -1207,6 +1209,7 @@ public class ContaActivity extends AppCompatActivity {
                 novaIdade
         );
 
+        sincronizarAutorUsuarioNoForum();
         preencherDadosUsuario();
         textoSubtituloHeroConta.setText(obterSubtituloHeroLogado());
 
@@ -1352,13 +1355,11 @@ public class ContaActivity extends AppCompatActivity {
         }
 
         if (usernameMudou) {
-            int pacotesAtualizados = pacoteStorage.atualizarUsernameAgenciaNosPacotes(
+            pacoteStorage.atualizarUsernameAgenciaNosPacotes(
                     emailAgencia,
                     usernameAtual,
                     novoUsername
             );
-
-            android.util.Log.d("AGENCIA_DEBUG", "Pacotes locais atualizados após username: " + pacotesAtualizados);
         }
 
         preencherDadosAgencia();
@@ -1405,7 +1406,7 @@ public class ContaActivity extends AppCompatActivity {
                         AgenciaResponseDto agenciaAtualizada = response.body();
 
                         String usernameFinal = !isBlank(agenciaAtualizada.getUsername())
-                                ? agenciaAtualizada.getUsername().trim().toLowerCase()
+                                ? agenciaAtualizada.getUsername().trim().toLowerCase(java.util.Locale.ROOT)
                                 : novoUsername;
 
                         String nomeFantasiaFinal = !isBlank(agenciaAtualizada.getNomeFantasia())
@@ -1433,15 +1434,10 @@ public class ContaActivity extends AppCompatActivity {
                         );
 
                         if (!usernameAtual.equalsIgnoreCase(usernameFinal)) {
-                            int pacotesAtualizados = pacoteStorage.atualizarUsernameAgenciaNosPacotes(
+                            pacoteStorage.atualizarUsernameAgenciaNosPacotes(
                                     emailFinal,
                                     usernameAtual,
                                     usernameFinal
-                            );
-
-                            android.util.Log.d(
-                                    "AGENCIA_DEBUG",
-                                    "Pacotes atualizados após alteração via API: " + pacotesAtualizados
                             );
                         }
 
@@ -1533,6 +1529,8 @@ public class ContaActivity extends AppCompatActivity {
                     sessionManager.salvarFotoUsuario(fotoRemota);
                 }
 
+                sincronizarAutorUsuarioNoForum();
+
                 if (!isFinishing() && !isDestroyed()) {
                     preencherDadosUsuario();
                 }
@@ -1568,7 +1566,7 @@ public class ContaActivity extends AppCompatActivity {
                 IntercambistaResponseDto body = response.body();
 
                 String usernameFinal = body.getUsername() != null && !body.getUsername().trim().isEmpty()
-                        ? body.getUsername().trim().toLowerCase()
+                        ? body.getUsername().trim().toLowerCase(java.util.Locale.ROOT)
                         : novoUsername;
 
                 sessionManager.atualizarUsernameUsuario(usernameAtual, usernameFinal);
@@ -1580,6 +1578,7 @@ public class ContaActivity extends AppCompatActivity {
                         body.getIdade()
                 );
 
+                sincronizarAutorUsuarioNoForum();
                 preencherDadosUsuario();
                 textoSubtituloHeroConta.setText(obterSubtituloHeroLogado());
 
@@ -1618,7 +1617,7 @@ public class ContaActivity extends AppCompatActivity {
             return "Defina seu username";
         }
 
-        return "@" + username.trim().toLowerCase();
+        return "@" + username.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private String formatarIdadeExibicao(int idade) {
@@ -1634,11 +1633,24 @@ public class ContaActivity extends AppCompatActivity {
             return "";
         }
 
-        return valor.trim().toLowerCase();
+        return valor.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private boolean usernameValido(String username) {
         return username != null && username.matches("^[a-z0-9._]+$");
+    }
+
+    private void sincronizarAutorUsuarioNoForum() {
+        if (forumStorage == null || sessionManager == null || !sessionManager.estaLogado() || sessionManager.isContaAgencia()) {
+            return;
+        }
+
+        forumStorage.atualizarAutorNosPosts(
+                sessionManager.getEmailUsuario(),
+                sessionManager.getUsernameUsuario(),
+                sessionManager.getNomeUsuario(),
+                sessionManager.getFotoUsuario()
+        );
     }
 
     private boolean isBlank(String valor) {

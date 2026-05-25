@@ -42,11 +42,11 @@ import androidx.credentials.CustomCredential;
 import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.GetCredentialResponse;
 import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.NoCredentialException;
 import androidx.core.content.ContextCompat;
 
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
-import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException;
 
 public class LoginActivity extends AppCompatActivity {
 
@@ -255,12 +255,13 @@ public class LoginActivity extends AppCompatActivity {
                             setLoading(false);
                         }
 
-                        android.util.Log.e("GOOGLE_LOGIN",
-                                "type=" + e.getType() + " message=" + e.getMessage(), e);
+                        String mensagem = e instanceof NoCredentialException
+                                ? "Nenhuma conta Google encontrada no aparelho."
+                                : "Nao foi possivel autenticar com o Google.";
 
                         Toast.makeText(
                                 LoginActivity.this,
-                                "Erro Google: " + e.getType(),
+                                mensagem,
                                 Toast.LENGTH_LONG
                         ).show();
                     }
@@ -435,7 +436,7 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private String normalizarUsername(String valor) {
-        return valor == null ? "" : valor.trim().toLowerCase();
+        return valor == null ? "" : valor.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private void abrirConta() {

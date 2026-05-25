@@ -143,8 +143,12 @@ public final class PacoteApiMapper {
 
         String segura = url.trim();
 
-        if (segura.startsWith("http://") || segura.startsWith("https://")) {
+        if (segura.startsWith("https://")) {
             return segura;
+        }
+
+        if (segura.startsWith("http://")) {
+            return "";
         }
 
         String baseUrl = BuildConfig.API_BASE_URL;

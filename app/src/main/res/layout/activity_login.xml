@@ -126,6 +126,7 @@
                     android:background="@drawable/bg_input"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
+                    android:paddingStart="0dp"
                     android:paddingEnd="14dp">
 
                     <EditText
@@ -187,6 +188,7 @@
                     app:iconPadding="12dp"
                     app:iconTint="@null"
                     app:strokeColor="@color/divider_color"
+                    android:visibility="gone"
                     app:strokeWidth="1dp" />
 
                 <TextView

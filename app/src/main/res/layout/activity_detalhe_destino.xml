@@ -497,6 +497,7 @@
                         android:layout_height="260dp"
                         android:layout_marginTop="14dp"
                         android:clipToPadding="false"
+                        android:paddingStart="8dp"
                         android:paddingEnd="8dp" />
 
                     <TextView

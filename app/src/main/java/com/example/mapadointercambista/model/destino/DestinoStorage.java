@@ -216,7 +216,7 @@ public class DestinoStorage {
             return false;
         }
 
-        String emailNormalizado = emailUsuario.trim().toLowerCase();
+        String emailNormalizado = emailUsuario.trim().toLowerCase(java.util.Locale.ROOT);
         List<Destino> destinos = carregarDestinos();
 
         for (Destino destino : destinos) {
@@ -255,7 +255,7 @@ public class DestinoStorage {
             return false;
         }
 
-        String emailNormalizado = emailUsuario.trim().toLowerCase();
+        String emailNormalizado = emailUsuario.trim().toLowerCase(java.util.Locale.ROOT);
         List<Destino> destinos = carregarDestinos();
 
         for (Destino destino : destinos) {
@@ -294,7 +294,7 @@ public class DestinoStorage {
 
         for (int i = 0; i < lista.size(); i++) {
             String valor = lista.get(i);
-            lista.set(i, valor == null ? "" : valor.trim().toLowerCase());
+            lista.set(i, valor == null ? "" : valor.trim().toLowerCase(java.util.Locale.ROOT));
         }
 
         lista.removeIf(item -> item == null || item.trim().isEmpty());

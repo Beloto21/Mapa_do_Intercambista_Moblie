@@ -9,6 +9,10 @@ public class ForumResponseDto {
     private String urlFotoDestino;
     private Integer likes;
     private Integer dislikes;
+    private Integer quantidadeRespostas;
+    private Integer totalRespostas;
+    private Integer respostasCount;
+    private Integer qtdRespostas;
     private String createdAt;
 
     public String getId() {
@@ -37,6 +41,22 @@ public class ForumResponseDto {
 
     public Integer getDislikes() {
         return dislikes;
+    }
+
+    public Integer getQuantidadeRespostas() {
+        if (quantidadeRespostas != null) {
+            return quantidadeRespostas;
+        }
+
+        if (totalRespostas != null) {
+            return totalRespostas;
+        }
+
+        if (respostasCount != null) {
+            return respostasCount;
+        }
+
+        return qtdRespostas;
     }
 
     public String getCreatedAt() {

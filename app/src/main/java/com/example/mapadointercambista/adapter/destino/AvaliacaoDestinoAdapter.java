@@ -3,8 +3,6 @@ package com.example.mapadointercambista.adapter.destino;
 import android.animation.ObjectAnimator;
 import android.app.AlertDialog;
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.net.Uri;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -22,14 +20,12 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.bumptech.glide.Glide;
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.model.destino.AvaliacaoDestino;
 import com.example.mapadointercambista.model.destino.Destino;
 import com.example.mapadointercambista.model.destino.DestinoStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.util.AvatarImageUtils;
-import com.example.mapadointercambista.util.AvatarUtils;
 import com.example.mapadointercambista.util.PerfilPublicoNavigator;
 import com.google.android.material.imageview.ShapeableImageView;
 

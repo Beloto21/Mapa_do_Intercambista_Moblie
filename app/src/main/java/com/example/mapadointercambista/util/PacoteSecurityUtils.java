@@ -33,6 +33,6 @@ public class PacoteSecurityUtils {
     }
 
     public static String normalizar(String valor) {
-        return valor == null ? "" : valor.trim().toLowerCase();
+        return valor == null ? "" : valor.trim().toLowerCase(java.util.Locale.ROOT);
     }
 }

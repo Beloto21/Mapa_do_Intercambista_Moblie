@@ -85,6 +85,7 @@
                         android:inputType="text|textNoSuggestions"
                         android:maxLines="1"
                         android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
                         android:textColor="@color/text_primary"
                         android:textColorHint="@color/text_secondary"
                         android:textSize="13sp" />

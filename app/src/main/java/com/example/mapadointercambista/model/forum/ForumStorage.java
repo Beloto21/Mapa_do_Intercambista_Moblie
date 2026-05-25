@@ -226,6 +226,7 @@ public class ForumStorage {
 
                 respostas.add(sanitizarResposta(novaResposta));
                 post.setRespostas(respostas);
+                atualizarTotalRespostas(post);
                 salvarPosts(posts);
                 return true;
             }
@@ -267,15 +268,22 @@ public class ForumStorage {
                         RespostaForum base = sanitizarResposta(novaResposta);
 
                         RespostaForum respostaFilha = new RespostaForum(
+                                base.getId(),
                                 base.getAutorNome(),
                                 base.getAutorEmail(),
+                                base.getAutorUsername(),
                                 base.getAutorFotoUri(),
+                                base.isAutorAgencia(),
                                 base.getMensagem(),
                                 base.getCriadoEm(),
                                 novoNivel,
+                                true,
                                 false,
-                                false
+                                base.getUsuariosLike(),
+                                base.getUsuariosDislike()
                         );
+                        respostaFilha.setLikesServidor(base.getLikes());
+                        respostaFilha.setDislikesServidor(base.getDislikes());
 
                         respostaAtual.setTemRespostas(true);
 
@@ -287,6 +295,7 @@ public class ForumStorage {
 
                         respostas.add(posicaoInsercao, respostaFilha);
                         post.setRespostas(respostas);
+                        atualizarTotalRespostas(post);
                         salvarPosts(posts);
                         return true;
                     }
@@ -363,6 +372,7 @@ public class ForumStorage {
 
                         reajustarTemRespostas(respostas);
                         post.setRespostas(respostas);
+                        atualizarTotalRespostas(post);
                         salvarPosts(posts);
                         return true;
                     }
@@ -389,16 +399,28 @@ public class ForumStorage {
             if (postId.equals(post.getId())) {
                 List<String> likes = garantirLista(post.getUsuariosLike());
                 List<String> dislikes = garantirLista(post.getUsuariosDislike());
+                int totalLikes = post.getLikes();
+                int totalDislikes = post.getDislikes();
+                boolean jaCurtiu = likes.contains(emailNormalizado);
+                boolean jaDescurtiu = dislikes.contains(emailNormalizado);
 
-                if (likes.contains(emailNormalizado)) {
+                if (jaCurtiu) {
                     likes.remove(emailNormalizado);
+                    totalLikes--;
                 } else {
                     likes.add(emailNormalizado);
-                    dislikes.remove(emailNormalizado);
+                    totalLikes++;
+
+                    if (jaDescurtiu) {
+                        dislikes.remove(emailNormalizado);
+                        totalDislikes--;
+                    }
                 }
 
                 post.setUsuariosLike(likes);
                 post.setUsuariosDislike(dislikes);
+                post.setLikesServidor(totalLikes);
+                post.setDislikesServidor(totalDislikes);
                 salvarPosts(posts);
                 return true;
             }
@@ -423,16 +445,28 @@ public class ForumStorage {
             if (postId.equals(post.getId())) {
                 List<String> likes = garantirLista(post.getUsuariosLike());
                 List<String> dislikes = garantirLista(post.getUsuariosDislike());
+                int totalLikes = post.getLikes();
+                int totalDislikes = post.getDislikes();
+                boolean jaCurtiu = likes.contains(emailNormalizado);
+                boolean jaDescurtiu = dislikes.contains(emailNormalizado);
 
-                if (dislikes.contains(emailNormalizado)) {
+                if (jaDescurtiu) {
                     dislikes.remove(emailNormalizado);
+                    totalDislikes--;
                 } else {
                     dislikes.add(emailNormalizado);
-                    likes.remove(emailNormalizado);
+                    totalDislikes++;
+
+                    if (jaCurtiu) {
+                        likes.remove(emailNormalizado);
+                        totalLikes--;
+                    }
                 }
 
                 post.setUsuariosLike(likes);
                 post.setUsuariosDislike(dislikes);
+                post.setLikesServidor(totalLikes);
+                post.setDislikesServidor(totalDislikes);
                 salvarPosts(posts);
                 return true;
             }
@@ -467,16 +501,28 @@ public class ForumStorage {
                     if (respostaId.equals(resposta.getId())) {
                         List<String> likes = garantirLista(resposta.getUsuariosLike());
                         List<String> dislikes = garantirLista(resposta.getUsuariosDislike());
+                        int totalLikes = resposta.getLikes();
+                        int totalDislikes = resposta.getDislikes();
+                        boolean jaCurtiu = likes.contains(emailNormalizado);
+                        boolean jaDescurtiu = dislikes.contains(emailNormalizado);
 
-                        if (likes.contains(emailNormalizado)) {
+                        if (jaCurtiu) {
                             likes.remove(emailNormalizado);
+                            totalLikes--;
                         } else {
                             likes.add(emailNormalizado);
-                            dislikes.remove(emailNormalizado);
+                            totalLikes++;
+
+                            if (jaDescurtiu) {
+                                dislikes.remove(emailNormalizado);
+                                totalDislikes--;
+                            }
                         }
 
                         resposta.setUsuariosLike(likes);
                         resposta.setUsuariosDislike(dislikes);
+                        resposta.setLikesServidor(totalLikes);
+                        resposta.setDislikesServidor(totalDislikes);
                         salvarPosts(posts);
                         return true;
                     }
@@ -513,16 +559,28 @@ public class ForumStorage {
                     if (respostaId.equals(resposta.getId())) {
                         List<String> likes = garantirLista(resposta.getUsuariosLike());
                         List<String> dislikes = garantirLista(resposta.getUsuariosDislike());
+                        int totalLikes = resposta.getLikes();
+                        int totalDislikes = resposta.getDislikes();
+                        boolean jaCurtiu = likes.contains(emailNormalizado);
+                        boolean jaDescurtiu = dislikes.contains(emailNormalizado);
 
-                        if (dislikes.contains(emailNormalizado)) {
+                        if (jaDescurtiu) {
                             dislikes.remove(emailNormalizado);
+                            totalDislikes--;
                         } else {
                             dislikes.add(emailNormalizado);
-                            likes.remove(emailNormalizado);
+                            totalDislikes++;
+
+                            if (jaCurtiu) {
+                                likes.remove(emailNormalizado);
+                                totalLikes--;
+                            }
                         }
 
                         resposta.setUsuariosLike(likes);
                         resposta.setUsuariosDislike(dislikes);
+                        resposta.setLikesServidor(totalLikes);
+                        resposta.setDislikesServidor(totalDislikes);
                         salvarPosts(posts);
                         return true;
                     }
@@ -549,17 +607,88 @@ public class ForumStorage {
         return null;
     }
 
+    public synchronized boolean atualizarAutorNosPosts(String email,
+                                                       String username,
+                                                       String nomeAtual,
+                                                       String fotoAtual) {
+        return atualizarAutorNosPosts(email, username, nomeAtual, fotoAtual, false);
+    }
+
+    public synchronized boolean atualizarAutorNosPosts(String email,
+                                                       String username,
+                                                       String nomeAtual,
+                                                       String fotoAtual,
+                                                       boolean autorAgencia) {
+        String emailNormalizado = normalizarIdentificador(email);
+        String usernameNormalizado = normalizarUsername(username);
+
+        if (emailNormalizado.isEmpty() && usernameNormalizado.isEmpty()) {
+            return false;
+        }
+
+        String nomeSeguro = limitar(
+                InputSecurityUtils.sanitizeUserText(nomeAtual),
+                ForumLimits.MAX_NOME_AUTOR
+        );
+        String usernameSeguro = limitar(normalizarUsername(username), 40);
+        String fotoSegura = limitar(fotoAtual, ForumLimits.MAX_FOTO_URI);
+
+        if (nomeSeguro.isEmpty() && usernameSeguro.isEmpty() && fotoSegura.isEmpty()) {
+            return false;
+        }
+
+        List<PostForum> posts = carregarPosts();
+        boolean alterou = false;
+
+        for (PostForum post : posts) {
+            if (post == null) {
+                continue;
+            }
+
+            if (autorCorresponde(post.getAutorEmail(), post.getAutorUsername(), emailNormalizado, usernameNormalizado)) {
+                alterou |= atualizarAutorPost(post, nomeSeguro, usernameSeguro, fotoSegura, autorAgencia);
+            }
+
+            List<RespostaForum> respostas = post.getRespostas();
+            if (respostas == null) {
+                continue;
+            }
+
+            for (RespostaForum resposta : respostas) {
+                if (resposta != null
+                        && autorCorresponde(resposta.getAutorEmail(), resposta.getAutorUsername(), emailNormalizado, usernameNormalizado)) {
+                    alterou |= atualizarAutorResposta(resposta, nomeSeguro, usernameSeguro, fotoSegura, autorAgencia);
+                }
+            }
+        }
+
+        if (alterou) {
+            salvarPosts(posts);
+        }
+
+        return alterou;
+    }
+
     private void reajustarTemRespostas(List<RespostaForum> respostas) {
         for (int i = 0; i < respostas.size(); i++) {
             RespostaForum atual = respostas.get(i);
+            if (atual == null) {
+                continue;
+            }
+
             boolean temFilha = false;
 
             for (int j = i + 1; j < respostas.size(); j++) {
-                if (respostas.get(j).getNivel() <= atual.getNivel()) {
+                RespostaForum possivelFilha = respostas.get(j);
+                if (possivelFilha == null) {
+                    continue;
+                }
+
+                if (possivelFilha.getNivel() <= atual.getNivel()) {
                     break;
                 }
 
-                if (respostas.get(j).getNivel() == atual.getNivel() + 1) {
+                if (possivelFilha.getNivel() == atual.getNivel() + 1) {
                     temFilha = true;
                     break;
                 }
@@ -591,6 +720,7 @@ public class ForumStorage {
                     ForumLimits.MAX_EMAIL
             ));
 
+            post.setAutorUsername(limitar(normalizarUsername(post.getAutorUsername()), 40));
             post.setAutorFotoUri(limitar(post.getAutorFotoUri(), ForumLimits.MAX_FOTO_URI));
             post.setImagemUri(limitar(post.getImagemUri(), ForumLimits.MAX_FOTO_URI));
             post.setTitulo(InputSecurityUtils.sanitizeUserText(post.getTitulo()));
@@ -612,6 +742,8 @@ public class ForumStorage {
                             ForumLimits.MAX_EMAIL
                     ));
 
+                    resposta.setAutorUsername(limitar(normalizarUsername(resposta.getAutorUsername()), 40));
+
                     resposta.setAutorFotoUri(limitar(
                             resposta.getAutorFotoUri(),
                             ForumLimits.MAX_FOTO_URI
@@ -622,6 +754,7 @@ public class ForumStorage {
                 }
             }
 
+            reajustarTemRespostas(post.getRespostas());
             listaNormalizada.add(post);
         }
 
@@ -660,11 +793,13 @@ public class ForumStorage {
     }
 
     private PostForum sanitizarPost(PostForum post) {
-        return new PostForum(
+        PostForum postSeguro = new PostForum(
                 garantirId(post.getId()),
                 limitar(post.getAutorNome(), ForumLimits.MAX_NOME_AUTOR),
                 limitar(normalizarEmail(post.getAutorEmail()), ForumLimits.MAX_EMAIL),
+                limitar(normalizarUsername(post.getAutorUsername()), 40),
                 limitar(post.getAutorFotoUri(), ForumLimits.MAX_FOTO_URI),
+                post.isAutorAgencia(),
                 limitar(InputSecurityUtils.sanitizeUserText(post.getTitulo()), ForumLimits.MAX_TITULO_POST),
                 limitar(InputSecurityUtils.sanitizeUserText(post.getMensagem()), ForumLimits.MAX_TEXTO_POST),
                 limitar(post.getImagemUri(), ForumLimits.MAX_FOTO_URI),
@@ -673,6 +808,12 @@ public class ForumStorage {
                 garantirLista(post.getUsuariosDislike()),
                 post.getRespostas() != null ? post.getRespostas() : new ArrayList<>()
         );
+
+        postSeguro.setLikesServidor(post.getLikes());
+        postSeguro.setDislikesServidor(post.getDislikes());
+        postSeguro.setQuantidadeRespostasServidor(post.getQuantidadeRespostas());
+
+        return postSeguro;
     }
 
     private String garantirId(String id) {
@@ -684,11 +825,13 @@ public class ForumStorage {
     private RespostaForum sanitizarResposta(RespostaForum resposta) {
         int nivelSeguro = Math.max(0, Math.min(resposta.getNivel(), ForumLimits.MAX_NIVEL_RESPOSTA));
 
-        return new RespostaForum(
+        RespostaForum respostaSegura = new RespostaForum(
                 garantirId(resposta.getId()),
                 limitar(resposta.getAutorNome(), ForumLimits.MAX_NOME_AUTOR),
                 limitar(normalizarEmail(resposta.getAutorEmail()), ForumLimits.MAX_EMAIL),
+                limitar(normalizarUsername(resposta.getAutorUsername()), 40),
                 limitar(resposta.getAutorFotoUri(), ForumLimits.MAX_FOTO_URI),
+                resposta.isAutorAgencia(),
                 limitar(InputSecurityUtils.sanitizeUserText(resposta.getMensagem()), ForumLimits.MAX_RESPOSTA),
                 resposta.getCriadoEm(),
                 nivelSeguro,
@@ -697,6 +840,11 @@ public class ForumStorage {
                 garantirLista(resposta.getUsuariosLike()),
                 garantirLista(resposta.getUsuariosDislike())
         );
+
+        respostaSegura.setLikesServidor(resposta.getLikes());
+        respostaSegura.setDislikesServidor(resposta.getDislikes());
+
+        return respostaSegura;
     }
 
     private List<String> garantirLista(List<String> lista) {
@@ -724,6 +872,102 @@ public class ForumStorage {
     }
 
     private String normalizarEmail(String email) {
-        return InputSecurityUtils.sanitizeUserText(email).trim().toLowerCase();
+        return InputSecurityUtils.sanitizeUserText(email).trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private String normalizarIdentificador(String valor) {
+        return InputSecurityUtils.sanitizeUserText(valor).trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private String normalizarUsername(String valor) {
+        String username = InputSecurityUtils.sanitizeUserText(valor).trim().toLowerCase(java.util.Locale.ROOT);
+        if (username.startsWith("@")) {
+            username = username.substring(1);
+        }
+        return username.replaceAll("[^a-z0-9._]", "");
+    }
+
+    private boolean autorCorresponde(String autorEmail,
+                                     String autorUsername,
+                                     String emailNormalizado,
+                                     String usernameNormalizado) {
+        String emailAutor = normalizarIdentificador(autorEmail);
+        String usernameAutor = normalizarUsername(autorUsername);
+
+        if (usernameAutor.isEmpty() && !emailAutor.contains("@")) {
+            usernameAutor = normalizarUsername(emailAutor);
+        }
+
+        boolean mesmoEmail = !emailNormalizado.isEmpty() && emailAutor.equals(emailNormalizado);
+        boolean mesmoUsername = !usernameNormalizado.isEmpty() && usernameAutor.equals(usernameNormalizado);
+
+        return mesmoEmail || mesmoUsername;
+    }
+
+    private boolean atualizarAutorPost(PostForum post,
+                                       String nomeAtual,
+                                       String usernameAtual,
+                                       String fotoAtual,
+                                       boolean autorAgencia) {
+        boolean alterou = false;
+
+        if (!nomeAtual.isEmpty() && !nomeAtual.equals(post.getAutorNome())) {
+            post.setAutorNome(nomeAtual);
+            alterou = true;
+        }
+
+        if (!usernameAtual.isEmpty() && !usernameAtual.equals(post.getAutorUsername())) {
+            post.setAutorUsername(usernameAtual);
+            alterou = true;
+        }
+
+        if (!fotoAtual.equals(post.getAutorFotoUri())) {
+            post.setAutorFotoUri(fotoAtual);
+            alterou = true;
+        }
+
+        if (post.isAutorAgencia() != autorAgencia) {
+            post.setAutorAgencia(autorAgencia);
+            alterou = true;
+        }
+
+        return alterou;
+    }
+
+    private boolean atualizarAutorResposta(RespostaForum resposta,
+                                           String nomeAtual,
+                                           String usernameAtual,
+                                           String fotoAtual,
+                                           boolean autorAgencia) {
+        boolean alterou = false;
+
+        if (!nomeAtual.isEmpty() && !nomeAtual.equals(resposta.getAutorNome())) {
+            resposta.setAutorNome(nomeAtual);
+            alterou = true;
+        }
+
+        if (!usernameAtual.isEmpty() && !usernameAtual.equals(resposta.getAutorUsername())) {
+            resposta.setAutorUsername(usernameAtual);
+            alterou = true;
+        }
+
+        if (!fotoAtual.equals(resposta.getAutorFotoUri())) {
+            resposta.setAutorFotoUri(fotoAtual);
+            alterou = true;
+        }
+
+        if (resposta.isAutorAgencia() != autorAgencia) {
+            resposta.setAutorAgencia(autorAgencia);
+            alterou = true;
+        }
+
+        return alterou;
+    }
+
+    private void atualizarTotalRespostas(PostForum post) {
+        int total = post != null && post.getRespostas() != null ? post.getRespostas().size() : 0;
+        if (post != null) {
+            post.setQuantidadeRespostasServidor(total);
+        }
     }
 }

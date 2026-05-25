@@ -57,6 +57,7 @@
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
+                android:text="Nome completo"
                 android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -78,13 +79,20 @@
                 android:visibility="gone" />
 
             <TextView
-                android:id="@+id/textoTempoResposta"
+                android:id="@+id/textoBadgeAgenciaResposta"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:maxLines="1"
-                android:textColor="@color/text_muted"
-                android:textSize="12sp" />
+                android:background="@drawable/bg_badge_agencia"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp"
+                android:text="Agência"
+                android:textColor="@color/brand_blue"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
 
             <ImageView
                 android:id="@+id/botaoOpcoesResposta"
@@ -95,6 +103,36 @@
                 android:src="@drawable/ic_more_vert"
                 android:visibility="gone"
                 app:tint="@color/text_muted" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/textoUsernameResposta"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@username"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/textoTempoResposta"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:maxLines="1"
+                android:text="· há 2h"
+                android:textColor="@color/text_muted"
+                android:textSize="12sp" />
         </LinearLayout>
 
         <TextView
@@ -221,7 +259,7 @@
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
             android:paddingTop="6dp"
-            android:paddingBottom="6dp"/>
+            android:paddingBottom="6dp" />
 
         <View
             android:layout_width="match_parent"
@@ -229,7 +267,5 @@
             android:layout_marginTop="8dp"
             android:background="@color/divider_color"
             android:alpha="0.40" />
-
     </LinearLayout>
-
 </LinearLayout>

@@ -16,7 +16,6 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.bumptech.glide.Glide;
 import com.example.mapadointercambista.R;
-import com.example.mapadointercambista.dto.request.CreateDestinoRequestDto;
 import com.example.mapadointercambista.dto.response.DestinoResponseDto;
 import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
 import com.example.mapadointercambista.model.pacote.PacoteStorage;
@@ -462,7 +461,7 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
         );
 
         ApiClient.getApiService(this).criarPacote(
-                criarTexto(usernameAgencia.trim().toLowerCase()),
+                criarTexto(usernameAgencia.trim().toLowerCase(java.util.Locale.ROOT)),
                 criarTexto(duracaoApi.tipoDuracao),
                 criarTexto(tipoPrograma),
                 criarTexto(idPais),
@@ -615,7 +614,7 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
             return null;
         }
 
-        String texto = textoDuracao.trim().toLowerCase();
+        String texto = textoDuracao.trim().toLowerCase(java.util.Locale.ROOT);
 
         if (texto.isEmpty()) {
             return null;
@@ -774,7 +773,7 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
     private String formatarPreco(String preco) {
         String valor = preco.trim();
 
-        if (valor.toLowerCase().startsWith("r$")) {
+        if (valor.toLowerCase(java.util.Locale.ROOT).startsWith("r$")) {
             return valor;
         }
 

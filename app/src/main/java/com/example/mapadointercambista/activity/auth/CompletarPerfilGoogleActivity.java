@@ -92,9 +92,9 @@ public class CompletarPerfilGoogleActivity extends AppCompatActivity {
 
         String base;
         if (primeiroNome != null && !primeiroNome.trim().isEmpty() && !"Usuário".equalsIgnoreCase(primeiroNome.trim())) {
-            base = primeiroNome.trim().toLowerCase();
+            base = primeiroNome.trim().toLowerCase(java.util.Locale.ROOT);
         } else if (email != null && email.contains("@")) {
-            base = email.substring(0, email.indexOf("@")).toLowerCase();
+            base = email.substring(0, email.indexOf("@")).toLowerCase(java.util.Locale.ROOT);
         } else {
             base = "usuario";
         }
@@ -167,7 +167,7 @@ public class CompletarPerfilGoogleActivity extends AppCompatActivity {
         if (valor == null) {
             return "";
         }
-        return valor.trim().toLowerCase();
+        return valor.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private boolean usernameValido(String username) {

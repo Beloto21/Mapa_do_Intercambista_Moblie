@@ -392,7 +392,7 @@ public class PacotesActivity extends AppCompatActivity {
     }
 
     private void aplicarFiltros() {
-        String busca = textoSeguro(textoBuscaAtual).toLowerCase();
+        String busca = textoSeguro(textoBuscaAtual).toLowerCase(java.util.Locale.ROOT);
 
         pacotesExibidos.clear();
 
@@ -404,13 +404,13 @@ public class PacotesActivity extends AppCompatActivity {
                 continue;
             }
 
-            String titulo = textoSeguro(pacote.getTitulo()).toLowerCase();
-            String pais = textoSeguro(pacote.getPais()).toLowerCase();
+            String titulo = textoSeguro(pacote.getTitulo()).toLowerCase(java.util.Locale.ROOT);
+            String pais = textoSeguro(pacote.getPais()).toLowerCase(java.util.Locale.ROOT);
             String destinoId = textoSeguro(pacote.getDestinoId());
-            String cidade = textoSeguro(pacote.getCidade()).toLowerCase();
-            String idioma = textoSeguro(pacote.getIdioma()).toLowerCase();
-            String tipo = textoSeguro(pacote.getTipoPrograma()).toLowerCase();
-            String agencia = textoSeguro(pacote.getAgenciaNome()).toLowerCase();
+            String cidade = textoSeguro(pacote.getCidade()).toLowerCase(java.util.Locale.ROOT);
+            String idioma = textoSeguro(pacote.getIdioma()).toLowerCase(java.util.Locale.ROOT);
+            String tipo = textoSeguro(pacote.getTipoPrograma()).toLowerCase(java.util.Locale.ROOT);
+            String agencia = textoSeguro(pacote.getAgenciaNome()).toLowerCase(java.util.Locale.ROOT);
 
             boolean correspondeBusca = busca.isEmpty()
                     || titulo.contains(busca)
@@ -495,7 +495,8 @@ public class PacotesActivity extends AppCompatActivity {
 
     private void abrirBottomSheetFiltros() {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
-        View view = LayoutInflater.from(this).inflate(R.layout.bottom_sheet_filtros_pacotes, null);
+        android.view.ViewGroup root = findViewById(android.R.id.content);
+        View view = LayoutInflater.from(this).inflate(R.layout.bottom_sheet_filtros_pacotes, root, false);
         dialog.setContentView(view);
 
         View bottomSheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);

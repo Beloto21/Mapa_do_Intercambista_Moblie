@@ -39,8 +39,14 @@ public class AvatarImageUtils {
             return;
         }
 
+        Uri uri = Uri.parse(fotoSegura);
+        if (!isFonteImagemPermitida(uri)) {
+            aplicarInicial(context, imageView, nome, tamanhoPx);
+            return;
+        }
+
         Glide.with(context)
-                .load(Uri.parse(fotoSegura))
+                .load(uri)
                 .circleCrop()
                 .dontAnimate()
                 .listener(new RequestListener<Drawable>() {
@@ -70,13 +76,24 @@ public class AvatarImageUtils {
             return true;
         }
 
-        String valor = fotoUri.trim().toLowerCase();
+        String valor = fotoUri.trim().toLowerCase(java.util.Locale.ROOT);
 
         return valor.contains("default-profile")
                 || valor.endsWith("/uploads/intercambista/default-profile/png")
                 || valor.endsWith("/uploads/intercambista/default-profile")
                 || valor.equals("null")
                 || valor.equals("undefined");
+    }
+
+    private static boolean isFonteImagemPermitida(Uri uri) {
+        if (uri == null || uri.getScheme() == null) {
+            return false;
+        }
+
+        String scheme = uri.getScheme().toLowerCase(java.util.Locale.ROOT);
+        return "https".equals(scheme)
+                || "content".equals(scheme)
+                || "file".equals(scheme);
     }
 
     private static void aplicarInicial(Context context,

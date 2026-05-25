@@ -7,10 +7,12 @@ import com.example.mapadointercambista.dto.response.RespostaResponseDto;
 import com.example.mapadointercambista.model.forum.PostForum;
 import com.example.mapadointercambista.model.forum.RespostaForum;
 
-import java.time.LocalDateTime;
-import java.time.ZoneId;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 public class ForumApiMapper {
 
@@ -65,6 +67,10 @@ public class ForumApiMapper {
 
         post.setLikesServidor(response.getLikes() != null ? response.getLikes() : 0);
         post.setDislikesServidor(response.getDislikes() != null ? response.getDislikes() : 0);
+
+        if (response.getQuantidadeRespostas() != null) {
+            post.setQuantidadeRespostasServidor(response.getQuantidadeRespostas());
+        }
 
         return post;
     }
@@ -132,8 +138,12 @@ public class ForumApiMapper {
             return "";
         }
 
-        if (urlSegura.startsWith("http://") || urlSegura.startsWith("https://")) {
+        if (urlSegura.startsWith("https://")) {
             return urlSegura;
+        }
+
+        if (urlSegura.startsWith("http://")) {
+            return "";
         }
 
         String baseUrl = BuildConfig.API_BASE_URL;
@@ -154,14 +164,52 @@ public class ForumApiMapper {
             return System.currentTimeMillis();
         }
 
-        try {
-            return LocalDateTime.parse(data)
-                    .atZone(ZoneId.systemDefault())
-                    .toInstant()
-                    .toEpochMilli();
-        } catch (Exception e) {
-            return System.currentTimeMillis();
+        String dataNormalizada = normalizarDataApi(data.trim());
+        String[] formatos = {
+                "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+                "yyyy-MM-dd'T'HH:mm:ssXXX",
+                "yyyy-MM-dd'T'HH:mm:ss.SSS",
+                "yyyy-MM-dd'T'HH:mm:ss",
+                "yyyy-MM-dd HH:mm:ss"
+        };
+
+        for (String formato : formatos) {
+            try {
+                SimpleDateFormat parser = new SimpleDateFormat(formato, Locale.ROOT);
+                parser.setLenient(false);
+                Date date = parser.parse(dataNormalizada);
+                if (date != null) {
+                    return date.getTime();
+                }
+            } catch (ParseException ignored) {
+                // Tenta o proximo formato conhecido da API.
+            }
         }
+
+        return System.currentTimeMillis();
+    }
+
+    private static String normalizarDataApi(String data) {
+        int ponto = data.indexOf('.');
+        if (ponto < 0) {
+            return data;
+        }
+
+        int fimFracao = ponto + 1;
+        while (fimFracao < data.length() && Character.isDigit(data.charAt(fimFracao))) {
+            fimFracao++;
+        }
+
+        String fracao = data.substring(ponto + 1, fimFracao);
+        if (fracao.length() > 3) {
+            fracao = fracao.substring(0, 3);
+        }
+
+        while (fracao.length() < 3) {
+            fracao += "0";
+        }
+
+        return data.substring(0, ponto + 1) + fracao + data.substring(fimFracao);
     }
 
     private static String textoSeguro(String texto) {

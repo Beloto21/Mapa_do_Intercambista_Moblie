@@ -12,7 +12,9 @@ public class RespostaForum implements Serializable {
     private String id;
     private String autorNome;
     private String autorEmail;
+    private String autorUsername;
     private String autorFotoUri;
+    private boolean autorAgencia;
     private String mensagem;
     private long criadoEm;
     private int nivel;
@@ -26,27 +28,75 @@ public class RespostaForum implements Serializable {
     public RespostaForum(String autorNome, String autorEmail, String autorFotoUri,
                          String mensagem, long criadoEm,
                          int nivel, boolean visivel, boolean temRespostas) {
-        this.id = UUID.randomUUID().toString();
-        this.autorNome = autorNome;
-        this.autorEmail = autorEmail;
-        this.autorFotoUri = autorFotoUri;
-        this.mensagem = mensagem;
-        this.criadoEm = criadoEm;
-        this.nivel = nivel;
-        this.visivel = visivel;
-        this.temRespostas = temRespostas;
-        this.usuariosLike = new ArrayList<>();
-        this.usuariosDislike = new ArrayList<>();
+        this(
+                UUID.randomUUID().toString(),
+                autorNome,
+                autorEmail,
+                "",
+                autorFotoUri,
+                false,
+                mensagem,
+                criadoEm,
+                nivel,
+                visivel,
+                temRespostas,
+                new ArrayList<>(),
+                new ArrayList<>()
+        );
+    }
+
+    public RespostaForum(String autorNome, String autorEmail, String autorUsername, String autorFotoUri,
+                         boolean autorAgencia, String mensagem, long criadoEm,
+                         int nivel, boolean visivel, boolean temRespostas) {
+        this(
+                UUID.randomUUID().toString(),
+                autorNome,
+                autorEmail,
+                autorUsername,
+                autorFotoUri,
+                autorAgencia,
+                mensagem,
+                criadoEm,
+                nivel,
+                visivel,
+                temRespostas,
+                new ArrayList<>(),
+                new ArrayList<>()
+        );
     }
 
     public RespostaForum(String id, String autorNome, String autorEmail, String autorFotoUri,
                          String mensagem, long criadoEm,
                          int nivel, boolean visivel, boolean temRespostas,
                          List<String> usuariosLike, List<String> usuariosDislike) {
+        this(
+                id,
+                autorNome,
+                autorEmail,
+                "",
+                autorFotoUri,
+                false,
+                mensagem,
+                criadoEm,
+                nivel,
+                visivel,
+                temRespostas,
+                usuariosLike,
+                usuariosDislike
+        );
+    }
+
+    public RespostaForum(String id, String autorNome, String autorEmail, String autorUsername,
+                         String autorFotoUri, boolean autorAgencia,
+                         String mensagem, long criadoEm,
+                         int nivel, boolean visivel, boolean temRespostas,
+                         List<String> usuariosLike, List<String> usuariosDislike) {
         this.id = id;
         this.autorNome = autorNome;
         this.autorEmail = autorEmail;
+        this.autorUsername = autorUsername;
         this.autorFotoUri = autorFotoUri;
+        this.autorAgencia = autorAgencia;
         this.mensagem = mensagem;
         this.criadoEm = criadoEm;
         this.nivel = nivel;
@@ -68,8 +118,24 @@ public class RespostaForum implements Serializable {
         return autorEmail;
     }
 
+    public String getAutorUsername() {
+        return autorUsername != null ? autorUsername : "";
+    }
+
+    public String getAutorHandle() {
+        String username = getAutorUsername().trim();
+        if (username.isEmpty()) {
+            return "";
+        }
+        return username.startsWith("@") ? username : "@" + username;
+    }
+
     public String getAutorFotoUri() {
         return autorFotoUri;
+    }
+
+    public boolean isAutorAgencia() {
+        return autorAgencia;
     }
 
     public String getMensagem() {
@@ -120,7 +186,6 @@ public class RespostaForum implements Serializable {
         if (likesServidor >= 0) {
             return likesServidor;
         }
-
         return usuariosLike != null ? usuariosLike.size() : 0;
     }
 
@@ -128,7 +193,6 @@ public class RespostaForum implements Serializable {
         if (dislikesServidor >= 0) {
             return dislikesServidor;
         }
-
         return usuariosDislike != null ? usuariosDislike.size() : 0;
     }
 
@@ -148,8 +212,16 @@ public class RespostaForum implements Serializable {
         this.autorEmail = autorEmail;
     }
 
+    public void setAutorUsername(String autorUsername) {
+        this.autorUsername = autorUsername != null ? autorUsername : "";
+    }
+
     public void setAutorFotoUri(String autorFotoUri) {
         this.autorFotoUri = autorFotoUri;
+    }
+
+    public void setAutorAgencia(boolean autorAgencia) {
+        this.autorAgencia = autorAgencia;
     }
 
     public void setNivel(int nivel) {
@@ -182,6 +254,6 @@ public class RespostaForum implements Serializable {
         if (email == null) {
             return "";
         }
-        return email.trim().toLowerCase();
+        return email.trim().toLowerCase(java.util.Locale.ROOT);
     }
 }

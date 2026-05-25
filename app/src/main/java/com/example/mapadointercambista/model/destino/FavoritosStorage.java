@@ -24,7 +24,7 @@ public class FavoritosStorage {
     }
 
     private String getKey(String emailUsuario) {
-        return KEY_PREFIX + (emailUsuario != null ? emailUsuario.trim().toLowerCase() : "anonimo");
+        return KEY_PREFIX + (emailUsuario != null ? emailUsuario.trim().toLowerCase(java.util.Locale.ROOT) : "anonimo");
     }
 
     public Set<String> carregarFavoritos(String emailUsuario) {

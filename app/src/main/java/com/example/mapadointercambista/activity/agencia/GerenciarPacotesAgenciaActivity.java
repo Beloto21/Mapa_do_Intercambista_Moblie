@@ -276,7 +276,7 @@ public class GerenciarPacotesAgenciaActivity extends AppCompatActivity {
         setLoadingPacotes(true);
 
         ApiClient.getApiService(this)
-                .getPacotesPorAgencia(usernameAgencia.trim().toLowerCase())
+                .getPacotesPorAgencia(usernameAgencia.trim().toLowerCase(java.util.Locale.ROOT))
                 .enqueue(new Callback<List<DestinoResponseDto>>() {
                     @Override
                     public void onResponse(Call<List<DestinoResponseDto>> call,
@@ -541,7 +541,7 @@ public class GerenciarPacotesAgenciaActivity extends AppCompatActivity {
     private void aplicarFiltros() {
         pacotesExibidosAgencia.clear();
 
-        String busca = textoSeguro(textoBuscaAtual).toLowerCase();
+        String busca = textoSeguro(textoBuscaAtual).toLowerCase(java.util.Locale.ROOT);
 
         for (PacoteIntercambio pacote : pacotesOriginaisAgencia) {
             if (pacote == null) {
@@ -559,11 +559,11 @@ public class GerenciarPacotesAgenciaActivity extends AppCompatActivity {
             }
 
             boolean correspondeBusca = busca.isEmpty()
-                    || textoSeguro(pacote.getTitulo()).toLowerCase().contains(busca)
-                    || textoSeguro(pacote.getPais()).toLowerCase().contains(busca)
-                    || textoSeguro(pacote.getCidade()).toLowerCase().contains(busca)
-                    || textoSeguro(pacote.getIdioma()).toLowerCase().contains(busca)
-                    || textoSeguro(pacote.getTipoPrograma()).toLowerCase().contains(busca);
+                    || textoSeguro(pacote.getTitulo()).toLowerCase(java.util.Locale.ROOT).contains(busca)
+                    || textoSeguro(pacote.getPais()).toLowerCase(java.util.Locale.ROOT).contains(busca)
+                    || textoSeguro(pacote.getCidade()).toLowerCase(java.util.Locale.ROOT).contains(busca)
+                    || textoSeguro(pacote.getIdioma()).toLowerCase(java.util.Locale.ROOT).contains(busca)
+                    || textoSeguro(pacote.getTipoPrograma()).toLowerCase(java.util.Locale.ROOT).contains(busca);
 
             if (correspondeStatus && correspondeBusca) {
                 pacotesExibidosAgencia.add(pacote);

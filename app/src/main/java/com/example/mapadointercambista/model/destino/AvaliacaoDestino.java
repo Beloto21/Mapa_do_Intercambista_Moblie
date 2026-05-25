@@ -125,6 +125,6 @@ public class AvaliacaoDestino implements Serializable {
         if (email == null) {
             return "";
         }
-        return email.trim().toLowerCase();
+        return email.trim().toLowerCase(java.util.Locale.ROOT);
     }
 }

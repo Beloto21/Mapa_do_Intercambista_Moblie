@@ -202,7 +202,7 @@ public class AgenciaPublicaActivity extends AppCompatActivity {
 
     private void carregarDadosAgencia() {
         ApiClient.getApiService(this)
-                .getAgencia(usernameAgencia.trim().toLowerCase())
+                .getAgencia(usernameAgencia.trim().toLowerCase(java.util.Locale.ROOT))
                 .enqueue(new Callback<AgenciaResponseDto>() {
                     @Override
                     public void onResponse(Call<AgenciaResponseDto> call,
@@ -248,7 +248,7 @@ public class AgenciaPublicaActivity extends AppCompatActivity {
         aplicarEstadoCarregandoPacotes();
 
         ApiClient.getApiService(this)
-                .getPacotesPorAgencia(usernameAgencia.trim().toLowerCase())
+                .getPacotesPorAgencia(usernameAgencia.trim().toLowerCase(java.util.Locale.ROOT))
                 .enqueue(new Callback<List<DestinoResponseDto>>() {
                     @Override
                     public void onResponse(Call<List<DestinoResponseDto>> call,

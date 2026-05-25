@@ -251,7 +251,7 @@ public class DestinosActivity extends AppCompatActivity {
     }
 
     private void aplicarFiltros() {
-        String busca = textoSeguro(textoBuscaAtual).toLowerCase();
+        String busca = textoSeguro(textoBuscaAtual).toLowerCase(java.util.Locale.ROOT);
 
         SessionManager sessionManager = new SessionManager(this);
         FavoritosStorage favoritosStorage = new FavoritosStorage(this);
@@ -262,10 +262,10 @@ public class DestinosActivity extends AppCompatActivity {
         destinosExibidos.clear();
 
         for (Destino destino : destinosOriginais) {
-            String nome = textoSeguro(destino.getNome()).toLowerCase();
-            String pais = textoSeguro(destino.getPais()).toLowerCase();
-            String idioma = textoSeguro(destino.getIdioma()).toLowerCase();
-            String continente = textoSeguro(destino.getContinente()).toLowerCase();
+            String nome = textoSeguro(destino.getNome()).toLowerCase(java.util.Locale.ROOT);
+            String pais = textoSeguro(destino.getPais()).toLowerCase(java.util.Locale.ROOT);
+            String idioma = textoSeguro(destino.getIdioma()).toLowerCase(java.util.Locale.ROOT);
+            String continente = textoSeguro(destino.getContinente()).toLowerCase(java.util.Locale.ROOT);
 
             boolean correspondeBusca = busca.isEmpty()
                     || nome.contains(busca)
@@ -358,7 +358,8 @@ public class DestinosActivity extends AppCompatActivity {
 
     private void abrirBottomSheetFiltros() {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
-        View view = LayoutInflater.from(this).inflate(R.layout.bottom_sheet_filtros_destinos, null);
+        android.view.ViewGroup root = findViewById(android.R.id.content);
+        View view = LayoutInflater.from(this).inflate(R.layout.bottom_sheet_filtros_destinos, root, false);
         dialog.setContentView(view);
 
         View bottomSheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);

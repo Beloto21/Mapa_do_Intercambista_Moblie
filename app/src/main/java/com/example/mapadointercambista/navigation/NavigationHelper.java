@@ -10,7 +10,6 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.activity.agencia.HomeAgenciaActivity;
-import com.example.mapadointercambista.activity.destinos.DestinosActivity;
 import com.example.mapadointercambista.activity.forum.ForumActivity;
 import com.example.mapadointercambista.activity.main.MainActivity;
 import com.example.mapadointercambista.activity.pacotes.PacotesActivity;

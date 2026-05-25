@@ -40,11 +40,11 @@ import androidx.credentials.CustomCredential;
 import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.GetCredentialResponse;
 import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.NoCredentialException;
 import androidx.core.content.ContextCompat;
 
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
-import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException;
 
 public class CadastroActivity extends AppCompatActivity {
 
@@ -370,12 +370,13 @@ public class CadastroActivity extends AppCompatActivity {
                             setLoading(false);
                         }
 
-                        android.util.Log.e("GOOGLE_CADASTRO",
-                                "type=" + e.getType() + " message=" + e.getMessage(), e);
+                        String mensagem = e instanceof NoCredentialException
+                                ? "Nenhuma conta Google encontrada no aparelho."
+                                : "Nao foi possivel autenticar com o Google.";
 
                         Toast.makeText(
                                 CadastroActivity.this,
-                                "Erro Google: " + e.getType(),
+                                mensagem,
                                 Toast.LENGTH_LONG
                         ).show();
                     }
@@ -582,9 +583,9 @@ public class CadastroActivity extends AppCompatActivity {
         String base;
 
         if (nome != null && !nome.trim().isEmpty()) {
-            base = nome.trim().toLowerCase();
+            base = nome.trim().toLowerCase(java.util.Locale.ROOT);
         } else if (email != null && email.contains("@")) {
-            base = email.substring(0, email.indexOf("@")).toLowerCase();
+            base = email.substring(0, email.indexOf("@")).toLowerCase(java.util.Locale.ROOT);
         } else {
             base = "usuario";
         }
@@ -711,7 +712,7 @@ public class CadastroActivity extends AppCompatActivity {
             return "";
         }
 
-        return valor.trim().toLowerCase();
+        return valor.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private void abrirConta() {

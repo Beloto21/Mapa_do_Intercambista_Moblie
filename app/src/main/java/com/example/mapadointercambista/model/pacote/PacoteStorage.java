@@ -39,10 +39,20 @@ public class PacoteStorage {
             return new ArrayList<>();
         }
 
+        boolean pacotesAtualizados = false;
+
         for (PacoteIntercambio pacote : pacotes) {
             if (pacote != null) {
-                pacote.recalcularResumoAvaliacoes();
+                if (pacote.atualizarAvaliacoesPadraoSeNecessario()) {
+                    pacotesAtualizados = true;
+                } else {
+                    pacote.recalcularResumoAvaliacoes();
+                }
             }
+        }
+
+        if (pacotesAtualizados) {
+            salvarPacotes(pacotes);
         }
 
         return pacotes;
@@ -253,6 +263,6 @@ public class PacoteStorage {
     }
 
     private String normalizar(String valor) {
-        return valor == null ? "" : valor.trim().toLowerCase();
+        return valor == null ? "" : valor.trim().toLowerCase(java.util.Locale.ROOT);
     }
 }

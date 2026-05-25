@@ -12,7 +12,9 @@ public class PostForum implements Serializable {
     private String id;
     private String autorNome;
     private String autorEmail;
+    private String autorUsername;
     private String autorFotoUri;
+    private boolean autorAgencia;
     private String titulo;
     private String mensagem;
     private String imagemUri;
@@ -26,27 +28,74 @@ public class PostForum implements Serializable {
 
     public PostForum(String autorNome, String autorEmail, String autorFotoUri,
                      String titulo, String mensagem, String imagemUri, long criadoEm) {
-        this.id = UUID.randomUUID().toString();
-        this.autorNome = autorNome;
-        this.autorEmail = autorEmail;
-        this.autorFotoUri = autorFotoUri;
-        this.titulo = titulo;
-        this.mensagem = mensagem;
-        this.imagemUri = imagemUri;
-        this.criadoEm = criadoEm;
-        this.usuariosLike = new ArrayList<>();
-        this.usuariosDislike = new ArrayList<>();
-        this.respostas = new ArrayList<>();
+        this(
+                UUID.randomUUID().toString(),
+                autorNome,
+                autorEmail,
+                "",
+                autorFotoUri,
+                false,
+                titulo,
+                mensagem,
+                imagemUri,
+                criadoEm,
+                new ArrayList<>(),
+                new ArrayList<>(),
+                new ArrayList<>()
+        );
+    }
+
+    public PostForum(String autorNome, String autorEmail, String autorUsername, String autorFotoUri,
+                     boolean autorAgencia, String titulo, String mensagem, String imagemUri, long criadoEm) {
+        this(
+                UUID.randomUUID().toString(),
+                autorNome,
+                autorEmail,
+                autorUsername,
+                autorFotoUri,
+                autorAgencia,
+                titulo,
+                mensagem,
+                imagemUri,
+                criadoEm,
+                new ArrayList<>(),
+                new ArrayList<>(),
+                new ArrayList<>()
+        );
     }
 
     public PostForum(String id, String autorNome, String autorEmail, String autorFotoUri,
                      String titulo, String mensagem, String imagemUri, long criadoEm,
                      List<String> usuariosLike, List<String> usuariosDislike,
                      List<RespostaForum> respostas) {
+        this(
+                id,
+                autorNome,
+                autorEmail,
+                "",
+                autorFotoUri,
+                false,
+                titulo,
+                mensagem,
+                imagemUri,
+                criadoEm,
+                usuariosLike,
+                usuariosDislike,
+                respostas
+        );
+    }
+
+    public PostForum(String id, String autorNome, String autorEmail, String autorUsername,
+                     String autorFotoUri, boolean autorAgencia,
+                     String titulo, String mensagem, String imagemUri, long criadoEm,
+                     List<String> usuariosLike, List<String> usuariosDislike,
+                     List<RespostaForum> respostas) {
         this.id = id;
         this.autorNome = autorNome;
         this.autorEmail = autorEmail;
+        this.autorUsername = autorUsername;
         this.autorFotoUri = autorFotoUri;
+        this.autorAgencia = autorAgencia;
         this.titulo = titulo;
         this.mensagem = mensagem;
         this.imagemUri = imagemUri;
@@ -58,34 +107,15 @@ public class PostForum implements Serializable {
 
     public PostForum(String autorNome, String autorEmail, String autorFotoUri,
                      String titulo, String mensagem, long criadoEm) {
-        this(
-                autorNome,
-                autorEmail,
-                autorFotoUri,
-                titulo,
-                mensagem,
-                "",
-                criadoEm
-        );
+        this(autorNome, autorEmail, autorFotoUri, titulo, mensagem, "", criadoEm);
     }
 
     public PostForum(String id, String autorNome, String autorEmail, String autorFotoUri,
                      String titulo, String mensagem, long criadoEm,
                      List<String> usuariosLike, List<String> usuariosDislike,
                      List<RespostaForum> respostas) {
-        this(
-                id,
-                autorNome,
-                autorEmail,
-                autorFotoUri,
-                titulo,
-                mensagem,
-                "",
-                criadoEm,
-                usuariosLike,
-                usuariosDislike,
-                respostas
-        );
+        this(id, autorNome, autorEmail, autorFotoUri, titulo, mensagem, "", criadoEm,
+                usuariosLike, usuariosDislike, respostas);
     }
 
     public String getId() {
@@ -100,8 +130,24 @@ public class PostForum implements Serializable {
         return autorEmail;
     }
 
+    public String getAutorUsername() {
+        return autorUsername != null ? autorUsername : "";
+    }
+
+    public String getAutorHandle() {
+        String username = getAutorUsername().trim();
+        if (username.isEmpty()) {
+            return "";
+        }
+        return username.startsWith("@") ? username : "@" + username;
+    }
+
     public String getAutorFotoUri() {
         return autorFotoUri;
+    }
+
+    public boolean isAutorAgencia() {
+        return autorAgencia;
     }
 
     public String getTitulo() {
@@ -156,8 +202,16 @@ public class PostForum implements Serializable {
         this.autorEmail = autorEmail;
     }
 
+    public void setAutorUsername(String autorUsername) {
+        this.autorUsername = autorUsername != null ? autorUsername : "";
+    }
+
     public void setAutorFotoUri(String autorFotoUri) {
         this.autorFotoUri = autorFotoUri;
+    }
+
+    public void setAutorAgencia(boolean autorAgencia) {
+        this.autorAgencia = autorAgencia;
     }
 
     public void setRespostas(List<RespostaForum> respostas) {
@@ -176,7 +230,6 @@ public class PostForum implements Serializable {
         if (likesServidor >= 0) {
             return likesServidor;
         }
-
         return usuariosLike != null ? usuariosLike.size() : 0;
     }
 
@@ -184,7 +237,6 @@ public class PostForum implements Serializable {
         if (dislikesServidor >= 0) {
             return dislikesServidor;
         }
-
         return usuariosDislike != null ? usuariosDislike.size() : 0;
     }
 
@@ -192,7 +244,6 @@ public class PostForum implements Serializable {
         if (quantidadeRespostasServidor >= 0) {
             return quantidadeRespostasServidor;
         }
-
         return respostas != null ? respostas.size() : 0;
     }
 
@@ -226,6 +277,6 @@ public class PostForum implements Serializable {
         if (email == null) {
             return "";
         }
-        return email.trim().toLowerCase();
+        return email.trim().toLowerCase(java.util.Locale.ROOT);
     }
 }

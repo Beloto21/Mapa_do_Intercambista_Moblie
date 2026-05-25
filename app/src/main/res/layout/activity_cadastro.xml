@@ -228,6 +228,7 @@
                     android:background="@drawable/bg_input"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
+                    android:paddingStart="0dp"
                     android:paddingEnd="14dp">
 
                     <EditText
@@ -271,6 +272,7 @@
                     android:background="@drawable/bg_input"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
+                    android:paddingStart="0dp"
                     android:paddingEnd="14dp">
 
                     <EditText
@@ -341,7 +343,8 @@
                     app:iconPadding="12dp"
                     app:iconTint="@null"
                     app:strokeColor="@color/divider_color"
-                    app:strokeWidth="1dp" />
+                    app:strokeWidth="1dp"
+                    android:visibility="gone"/>
             </LinearLayout>
         </androidx.cardview.widget.CardView>
     </LinearLayout>

@@ -102,7 +102,7 @@ public class CadastroAgenciaActivity extends AppCompatActivity {
             String nomeFantasia = InputSecurityUtils.sanitizeUserText(inputNomeFantasia.getText().toString());
             String cnpj = normalizarCnpj(inputCnpj.getText().toString());
             String username = normalizarUsername(inputUsername.getText().toString());
-            String email = inputEmail.getText().toString().trim().toLowerCase();
+            String email = inputEmail.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
             String senha = inputSenha.getText().toString();
             String confirmarSenha = inputConfirmarSenha.getText().toString();
 
@@ -454,7 +454,7 @@ public class CadastroAgenciaActivity extends AppCompatActivity {
 
     private String normalizarUsername(String valor) {
         if (valor == null) return "";
-        return valor.trim().toLowerCase();
+        return valor.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private String normalizarCnpj(String valor) {

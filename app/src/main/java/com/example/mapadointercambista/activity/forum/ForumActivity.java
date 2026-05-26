@@ -32,7 +32,10 @@ import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.util.AnimationUtils;
+import com.example.mapadointercambista.util.AppNotificationUtils;
+import com.example.mapadointercambista.util.AppSettingsUtils;
 import com.example.mapadointercambista.util.ForumApiMapper;
+import com.example.mapadointercambista.util.ForumReactionStorage;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -77,6 +80,7 @@ public class ForumActivity extends AppCompatActivity {
         setContentView(R.layout.activity_forum);
 
         aplicarModoImersivo();
+        AppSettingsUtils.aplicarPreferencias(this);
 
         forumStorage = new ForumStorage(this);
         sessionManager = new SessionManager(this);
@@ -157,6 +161,7 @@ public class ForumActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         aplicarModoImersivo();
+        AppSettingsUtils.aplicarPreferencias(this);
         carregarPosts();
     }
 
@@ -170,12 +175,7 @@ public class ForumActivity extends AppCompatActivity {
 
     private void carregarPosts() {
         sincronizarAutorLogadoNoStorage();
-
-        if (sessionManager.estaLogado() && sessionManager.isModoApi()) {
-            carregarPostsHibridoApiLocal();
-        } else {
-            carregarPostsLocais();
-        }
+        carregarPostsHibridoApiLocal();
     }
 
 
@@ -206,6 +206,7 @@ public class ForumActivity extends AppCompatActivity {
                         postsOriginais.clear();
                         postsOriginais.addAll(postsApi);
 
+                        AppNotificationUtils.notificarNovosPosts(ForumActivity.this, postsApi);
                         aplicarBuscaEOrdenacao();
                     }
 
@@ -263,6 +264,7 @@ public class ForumActivity extends AppCompatActivity {
                         postsOriginais.clear();
                         postsOriginais.addAll(postsMesclados);
 
+                        AppNotificationUtils.notificarNovosPosts(ForumActivity.this, postsMesclados);
                         aplicarBuscaEOrdenacao();
                         carregarContadoresRespostasApi(postsMesclados);
                     }
@@ -313,6 +315,7 @@ public class ForumActivity extends AppCompatActivity {
                 if (local != null) {
                     mesclarEstadoLocalNoPostApi(post, local);
                 }
+                aplicarAjustesReacaoApi(post);
 
                 mapa.put(post.getId(), post);
             }
@@ -357,8 +360,41 @@ public class ForumActivity extends AppCompatActivity {
         }
     }
 
+    private void aplicarAjustesReacaoApi(PostForum postApi) {
+        if (postApi == null || isBlank(postApi.getId())) {
+            return;
+        }
+
+        ForumReactionStorage reactionStorage = new ForumReactionStorage(this);
+        String usuarioKey = getUsuarioReacaoKey();
+        int ajusteLikes = reactionStorage.getAjusteLikePost(usuarioKey, postApi.getId());
+        int ajusteDislikes = reactionStorage.getAjusteDislikePost(usuarioKey, postApi.getId());
+
+        if (ajusteLikes != 0) {
+            postApi.setLikesServidor(Math.max(postApi.getLikes() + ajusteLikes, 0));
+        }
+
+        if (ajusteDislikes != 0) {
+            postApi.setDislikesServidor(Math.max(postApi.getDislikes() + ajusteDislikes, 0));
+        }
+    }
+
+    private String getUsuarioReacaoKey() {
+        if (sessionManager == null) {
+            return "";
+        }
+
+        String email = sessionManager.getEmailUsuario();
+        if (email != null && !email.trim().isEmpty()) {
+            return email.trim().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        String username = sessionManager.getUsernameAutorForum();
+        return username != null ? username.trim().toLowerCase(java.util.Locale.ROOT) : "";
+    }
+
     private void carregarContadoresRespostasApi(List<PostForum> posts) {
-        if (posts == null || posts.isEmpty() || !sessionManager.estaLogado() || !sessionManager.isModoApi()) {
+        if (posts == null || posts.isEmpty()) {
             return;
         }
 
@@ -387,6 +423,11 @@ public class ForumActivity extends AppCompatActivity {
                                     respostasLocais
                             );
 
+                            AppNotificationUtils.notificarNovaRespostaSeNecessario(
+                                    ForumActivity.this,
+                                    post,
+                                    respostasMescladas.size()
+                            );
                             atualizarRespostasDoPost(post.getId(), respostasMescladas);
                         }
 

@@ -31,16 +31,20 @@ import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.activity.agencia.HomeAgenciaActivity;
 import com.example.mapadointercambista.activity.agencia.GerenciarPacotesAgenciaActivity;
 import com.example.mapadointercambista.adapter.destino.DestinoAdapter;
+import com.example.mapadointercambista.adapter.pacote.PacoteAdapter;
 import com.example.mapadointercambista.dto.request.AgenciaUpdateRequestDto;
 import com.example.mapadointercambista.dto.request.IntercambistaUpdtRequestDto;
 import com.example.mapadointercambista.dto.response.AgenciaResponseDto;
+import com.example.mapadointercambista.dto.response.ForumResponseDto;
 import com.example.mapadointercambista.dto.response.IntercambistaResponseDto;
+import com.example.mapadointercambista.model.pacote.AvaliacaoPacote;
 import com.example.mapadointercambista.model.destino.AvaliacaoDestino;
 import com.example.mapadointercambista.model.destino.Destino;
 import com.example.mapadointercambista.model.destino.DestinoStorage;
 import com.example.mapadointercambista.model.destino.FavoritosStorage;
 import com.example.mapadointercambista.model.forum.ForumStorage;
 import com.example.mapadointercambista.model.forum.PostForum;
+import com.example.mapadointercambista.model.pacote.PacoteFavoritosStorage;
 import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
 import com.example.mapadointercambista.model.pacote.PacoteStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
@@ -48,6 +52,7 @@ import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.network.ApiService;
 import com.example.mapadointercambista.util.AnimationUtils;
+import com.example.mapadointercambista.util.AppSettingsUtils;
 import com.example.mapadointercambista.util.AvatarImageUtils;
 import com.example.mapadointercambista.util.AvatarUtils;
 import com.example.mapadointercambista.util.InputSecurityUtils;
@@ -76,6 +81,7 @@ public class ContaActivity extends AppCompatActivity {
 
     private SessionManager sessionManager;
     private FavoritosStorage favoritosStorage;
+    private PacoteFavoritosStorage pacoteFavoritosStorage;
     private DestinoStorage destinoStorage;
     private ForumStorage forumStorage;
     private PacoteStorage pacoteStorage;
@@ -94,6 +100,7 @@ public class ContaActivity extends AppCompatActivity {
     private TextView textoAlterarFoto;
     private TextView textoResumoFavoritosConta;
     private TextView textoVazioFavoritosConta;
+    private TextView textoVazioPacotesFavoritosConta;
     private TextView textoTituloSecaoConfiguracoes;
     private TextView textoSubtituloHeroConta;
     private TextView textoTituloConta;
@@ -105,6 +112,7 @@ public class ContaActivity extends AppCompatActivity {
     private boolean atualizandoUsername = false;
     private boolean atualizandoAgencia = false;
     private RecyclerView listaFavoritosConta;
+    private RecyclerView listaPacotesFavoritosConta;
 
     private MaterialButton botaoSairConta;
     private MaterialButton botaoEntrarConta;
@@ -124,6 +132,8 @@ public class ContaActivity extends AppCompatActivity {
 
     private DestinoAdapter favoritosAdapter;
     private final List<Destino> favoritosExibidos = new ArrayList<>();
+    private PacoteAdapter pacotesFavoritosAdapter;
+    private final List<PacoteIntercambio> pacotesFavoritosExibidos = new ArrayList<>();
 
     private TextView textoNumeroFavoritosConta;
     private TextView textoNumeroPostsConta;
@@ -139,11 +149,13 @@ public class ContaActivity extends AppCompatActivity {
 
         sessionManager = new SessionManager(this);
         favoritosStorage = new FavoritosStorage(this);
+        pacoteFavoritosStorage = new PacoteFavoritosStorage(this);
         destinoStorage = new DestinoStorage(this);
         forumStorage = new ForumStorage(this);
         pacoteStorage = new PacoteStorage(this);
 
         aplicarModoImersivo();
+        AppSettingsUtils.aplicarPreferencias(this);
         configurarLauncherGaleria();
         inicializarViews();
         configurarListaFavoritos();
@@ -159,6 +171,7 @@ public class ContaActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         aplicarModoImersivo();
+        AppSettingsUtils.aplicarPreferencias(this);
         atualizarInterface();
         tentarSincronizarPerfilApi();
         tentarSincronizarAgenciaApi();
@@ -582,6 +595,7 @@ public class ContaActivity extends AppCompatActivity {
         textoAlterarFoto = findViewById(R.id.textoAlterarFoto);
         textoResumoFavoritosConta = findViewById(R.id.textoResumoFavoritosConta);
         textoVazioFavoritosConta = findViewById(R.id.textoVazioFavoritosConta);
+        textoVazioPacotesFavoritosConta = findViewById(R.id.textoVazioPacotesFavoritosConta);
         textoTituloSecaoConfiguracoes = findViewById(R.id.textoTituloSecaoConfiguracoes);
         textoSubtituloHeroConta = findViewById(R.id.textoSubtituloHeroConta);
         textoTituloConta = findViewById(R.id.textoTituloConta);
@@ -601,6 +615,7 @@ public class ContaActivity extends AppCompatActivity {
         textoIdadeConta = findViewById(R.id.textoIdadeConta);
 
         listaFavoritosConta = findViewById(R.id.listaFavoritosConta);
+        listaPacotesFavoritosConta = findViewById(R.id.listaPacotesFavoritosConta);
 
         botaoSairConta = findViewById(R.id.botaoSairConta);
         botaoEntrarConta = findViewById(R.id.botaoEntrarConta);
@@ -633,6 +648,16 @@ public class ContaActivity extends AppCompatActivity {
 
         favoritosAdapter = new DestinoAdapter(this, favoritosExibidos);
         listaFavoritosConta.setAdapter(favoritosAdapter);
+
+        listaPacotesFavoritosConta.setLayoutManager(
+                new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        );
+        listaPacotesFavoritosConta.setHasFixedSize(true);
+        listaPacotesFavoritosConta.setItemViewCacheSize(6);
+        listaPacotesFavoritosConta.setItemAnimator(null);
+
+        pacotesFavoritosAdapter = new PacoteAdapter(this, pacotesFavoritosExibidos);
+        listaPacotesFavoritosConta.setAdapter(pacotesFavoritosAdapter);
     }
 
     private void configurarAcoes() {
@@ -685,7 +710,7 @@ public class ContaActivity extends AppCompatActivity {
                 return;
             }
 
-            if (favoritosExibidos.isEmpty()) {
+            if (favoritosExibidos.isEmpty() && pacotesFavoritosExibidos.isEmpty()) {
                 Toast.makeText(this, "Você ainda não favoritou nenhum destino.", Toast.LENGTH_SHORT).show();
             } else {
                 listaFavoritosConta.smoothScrollToPosition(0);
@@ -859,9 +884,14 @@ public class ContaActivity extends AppCompatActivity {
         textoNumeroAvaliacoesConta.setText("0");
 
         favoritosExibidos.clear();
+        pacotesFavoritosExibidos.clear();
 
         if (favoritosAdapter != null) {
             favoritosAdapter.notifyDataSetChanged();
+        }
+
+        if (pacotesFavoritosAdapter != null) {
+            pacotesFavoritosAdapter.notifyDataSetChanged();
         }
     }
 
@@ -965,10 +995,13 @@ public class ContaActivity extends AppCompatActivity {
 
     private void carregarFavoritos() {
         favoritosExibidos.clear();
+        pacotesFavoritosExibidos.clear();
 
         String emailUsuario = sessionManager.getEmailUsuario();
         Set<String> favoritosIds = favoritosStorage.carregarFavoritos(emailUsuario);
+        Set<String> pacotesFavoritosIds = pacoteFavoritosStorage.carregarFavoritos(emailUsuario);
         List<Destino> todosDestinos = destinoStorage.carregarDestinos();
+        List<PacoteIntercambio> todosPacotes = pacoteStorage.carregarPacotes();
 
         for (Destino destino : todosDestinos) {
             if (favoritosIds.contains(destino.getId())) {
@@ -976,22 +1009,55 @@ public class ContaActivity extends AppCompatActivity {
             }
         }
 
-        favoritosAdapter.notifyDataSetChanged();
+        for (PacoteIntercambio pacote : todosPacotes) {
+            if (pacote != null && pacotesFavoritosIds.contains(pacote.getId())) {
+                pacotesFavoritosExibidos.add(pacote);
+            }
+        }
 
-        int quantidade = favoritosExibidos.size();
+        favoritosAdapter.notifyDataSetChanged();
+        pacotesFavoritosAdapter.notifyDataSetChanged();
+
+        int quantidadeDestinos = favoritosExibidos.size();
+        int quantidadePacotes = pacotesFavoritosExibidos.size();
+        int quantidade = quantidadeDestinos + quantidadePacotes;
         textoNumeroFavoritosConta.setText(String.valueOf(quantidade));
 
         if (quantidade == 0) {
-            textoResumoFavoritosConta.setText("Seus destinos favoritos aparecerão aqui");
-            textoVazioFavoritosConta.setVisibility(View.VISIBLE);
-            listaFavoritosConta.setVisibility(View.GONE);
+            textoResumoFavoritosConta.setText("Seus destinos e pacotes favoritos aparecerao aqui");
         } else {
-            textoResumoFavoritosConta.setText(
-                    quantidade == 1 ? "1 destino favoritado" : quantidade + " destinos favoritados"
-            );
-            textoVazioFavoritosConta.setVisibility(View.GONE);
-            listaFavoritosConta.setVisibility(View.VISIBLE);
+            textoResumoFavoritosConta.setText(montarResumoFavoritos(quantidadeDestinos, quantidadePacotes));
         }
+
+        boolean temDestinos = quantidadeDestinos > 0;
+        boolean temPacotes = quantidadePacotes > 0;
+
+        textoVazioFavoritosConta.setVisibility(temDestinos ? View.GONE : View.VISIBLE);
+        textoVazioFavoritosConta.setText(quantidade == 0
+                ? "Voce ainda nao salvou nenhum destino ou pacote. Explore opcoes e monte sua jornada."
+                : "Nenhum destino salvo ainda.");
+        listaFavoritosConta.setVisibility(temDestinos ? View.VISIBLE : View.GONE);
+
+        textoVazioPacotesFavoritosConta.setVisibility(temPacotes ? View.GONE : View.VISIBLE);
+        textoVazioPacotesFavoritosConta.setText(quantidade == 0
+                ? "Voce ainda nao salvou nenhum pacote."
+                : "Nenhum pacote salvo ainda.");
+        listaPacotesFavoritosConta.setVisibility(temPacotes ? View.VISIBLE : View.GONE);
+    }
+
+    private String montarResumoFavoritos(int destinos, int pacotes) {
+        String resumoDestinos = destinos == 1 ? "1 destino" : destinos + " destinos";
+        String resumoPacotes = pacotes == 1 ? "1 pacote" : pacotes + " pacotes";
+
+        if (destinos > 0 && pacotes > 0) {
+            return resumoDestinos + " e " + resumoPacotes + " favoritados";
+        }
+
+        if (destinos > 0) {
+            return resumoDestinos + " favoritados";
+        }
+
+        return resumoPacotes + " favoritados";
     }
 
     private void atualizarResumoDoUsuario() {
@@ -1007,9 +1073,7 @@ public class ContaActivity extends AppCompatActivity {
         List<PostForum> posts = forumStorage.carregarPosts();
 
         for (PostForum post : posts) {
-            if (post != null
-                    && post.getAutorEmail() != null
-                    && post.getAutorEmail().equalsIgnoreCase(emailUsuario)) {
+            if (postPertenceAoUsuarioLogado(post)) {
                 quantidadePosts++;
             }
         }
@@ -1031,8 +1095,81 @@ public class ContaActivity extends AppCompatActivity {
             }
         }
 
+        for (PacoteIntercambio pacote : pacoteStorage.carregarPacotes()) {
+            if (pacote == null || pacote.getListaAvaliacoes() == null) {
+                continue;
+            }
+
+            for (AvaliacaoPacote avaliacao : pacote.getListaAvaliacoes()) {
+                if (avaliacao != null
+                        && avaliacao.getAutorEmail() != null
+                        && avaliacao.getAutorEmail().equalsIgnoreCase(emailUsuario)) {
+                    quantidadeAvaliacoes++;
+                }
+            }
+        }
+
         textoNumeroPostsConta.setText(String.valueOf(quantidadePosts));
         textoNumeroAvaliacoesConta.setText(String.valueOf(quantidadeAvaliacoes));
+
+        atualizarResumoDoUsuarioComApiSePossivel(quantidadePosts);
+    }
+
+    private boolean postPertenceAoUsuarioLogado(PostForum post) {
+        if (post == null || sessionManager == null) {
+            return false;
+        }
+
+        String emailUsuario = textoNormalizado(sessionManager.getEmailUsuario());
+        String usernameUsuario = textoNormalizado(sessionManager.getUsernameAutorForum());
+        String autorEmail = textoNormalizado(post.getAutorEmail());
+        String autorUsername = textoNormalizado(post.getAutorUsername());
+
+        return (!emailUsuario.isEmpty() && emailUsuario.equals(autorEmail))
+                || (!usernameUsuario.isEmpty()
+                && (usernameUsuario.equals(autorEmail) || usernameUsuario.equals(autorUsername)));
+    }
+
+    private void atualizarResumoDoUsuarioComApiSePossivel(int quantidadePostsLocal) {
+        if (!sessionManager.estaLogado() || !sessionManager.isModoApi()) {
+            return;
+        }
+
+        String username = textoNormalizado(sessionManager.getUsernameAutorForum());
+        if (username.isEmpty()) {
+            return;
+        }
+
+        ApiClient.getApiService(this)
+                .listarForuns()
+                .enqueue(new Callback<List<ForumResponseDto>>() {
+                    @Override
+                    public void onResponse(Call<List<ForumResponseDto>> call,
+                                           Response<List<ForumResponseDto>> response) {
+                        if (!response.isSuccessful() || response.body() == null) {
+                            return;
+                        }
+
+                        int postsApi = 0;
+                        for (ForumResponseDto forum : response.body()) {
+                            if (forum == null || forum.getIntercambista() == null) {
+                                continue;
+                            }
+
+                            String autor = textoNormalizado(forum.getIntercambista().getUsername());
+                            if (username.equals(autor)) {
+                                postsApi++;
+                            }
+                        }
+
+                        textoNumeroPostsConta.setText(String.valueOf(Math.max(quantidadePostsLocal, postsApi)));
+                    }
+
+                    @Override
+                    public void onFailure(Call<List<ForumResponseDto>> call, Throwable t) {
+                        // Mantem o resumo local quando a API nao responde.
+                    }
+                });
     }
 
     private void selecionarFoto() {
@@ -1072,9 +1209,14 @@ public class ContaActivity extends AppCompatActivity {
         sessionManager.logout();
 
         favoritosExibidos.clear();
+        pacotesFavoritosExibidos.clear();
 
         if (favoritosAdapter != null) {
             favoritosAdapter.notifyDataSetChanged();
+        }
+
+        if (pacotesFavoritosAdapter != null) {
+            pacotesFavoritosAdapter.notifyDataSetChanged();
         }
 
         Glide.with(this).clear(imagemPerfilConta);
@@ -1634,6 +1776,15 @@ public class ContaActivity extends AppCompatActivity {
         }
 
         return valor.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private String textoNormalizado(String valor) {
+        if (valor == null) {
+            return "";
+        }
+
+        String texto = valor.trim().toLowerCase(java.util.Locale.ROOT);
+        return texto.startsWith("@") ? texto.substring(1) : texto;
     }
 
     private boolean usernameValido(String username) {

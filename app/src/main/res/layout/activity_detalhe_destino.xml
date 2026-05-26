@@ -494,7 +494,7 @@
                     <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/listaPacotesRelacionadosDestino"
                         android:layout_width="match_parent"
-                        android:layout_height="260dp"
+                        android:layout_height="320dp"
                         android:layout_marginTop="14dp"
                         android:clipToPadding="false"
                         android:paddingStart="8dp"

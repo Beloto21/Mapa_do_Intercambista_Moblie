@@ -17,6 +17,8 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.model.user.SessionManager;
+import com.example.mapadointercambista.util.AppNotificationUtils;
+import com.example.mapadointercambista.util.AppSettingsUtils;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 
@@ -52,12 +54,13 @@ public class ConfiguracoesActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
-        setContentView(R.layout.activity_configuracoes);
 
         sessionManager = new SessionManager(this);
         prefs = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE);
 
-        aplicarProtecaoDeTela();
+        AppSettingsUtils.aplicarIdioma(this);
+        setContentView(R.layout.activity_configuracoes);
+        AppSettingsUtils.aplicarPreferencias(this);
         aplicarLayoutPadrao();
         inicializarViews();
         configurarAcoes();
@@ -68,7 +71,7 @@ public class ConfiguracoesActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        aplicarProtecaoDeTela();
+        AppSettingsUtils.aplicarPreferencias(this);
         aplicarLayoutPadrao();
         atualizarTextoPorTipoConta();
         atualizarResumoConfiguracoes();
@@ -127,17 +130,17 @@ public class ConfiguracoesActivity extends AppCompatActivity {
                 && sessionManager.isContaAgencia();
 
         if (agencia) {
-            textoTituloConfiguracoes.setText("Configurações da agência");
-            textoSubtituloConfiguracoes.setText("Controle preferências comerciais, privacidade e segurança da conta");
-            textoTituloLocalizacaoConfiguracoes.setText("Cidade sede");
-            textoTituloPrivacidadeConfiguracoes.setText("Privacidade comercial");
+            textoTituloConfiguracoes.setText(R.string.settings_title_agency);
+            textoSubtituloConfiguracoes.setText(R.string.settings_subtitle_agency);
+            textoTituloLocalizacaoConfiguracoes.setText(R.string.settings_location_agency);
+            textoTituloPrivacidadeConfiguracoes.setText(R.string.settings_privacy_agency);
             return;
         }
 
-        textoTituloConfiguracoes.setText("Configurações");
-        textoSubtituloConfiguracoes.setText("Personalize o aplicativo do seu jeito");
-        textoTituloLocalizacaoConfiguracoes.setText("Localização");
-        textoTituloPrivacidadeConfiguracoes.setText("Privacidade");
+        textoTituloConfiguracoes.setText(R.string.settings_title);
+        textoSubtituloConfiguracoes.setText(R.string.settings_subtitle);
+        textoTituloLocalizacaoConfiguracoes.setText(R.string.settings_location);
+        textoTituloPrivacidadeConfiguracoes.setText(R.string.settings_privacy);
     }
 
     private void atualizarResumoConfiguracoes() {
@@ -151,15 +154,21 @@ public class ConfiguracoesActivity extends AppCompatActivity {
 
     private void abrirDialogIdioma() {
         abrirDialogOpcoes(
-                "Idioma",
-                "Escolha o idioma",
-                new String[]{"Português - Brasil", "English", "Español"},
+                getString(R.string.language_dialog_title),
+                getString(R.string.language_dialog_subtitle),
+                new String[]{
+                        getString(R.string.language_pt_br),
+                        getString(R.string.language_en),
+                        getString(R.string.language_es)
+                },
                 new String[]{"pt-BR", "en", "es"},
                 prefs.getString(KEY_IDIOMA, "pt-BR"),
                 valor -> {
                     prefs.edit().putString(KEY_IDIOMA, valor).apply();
+                    AppSettingsUtils.aplicarIdioma(this);
                     atualizarResumoConfiguracoes();
-                    Toast.makeText(this, "Idioma salvo com sucesso.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, getString(R.string.settings_language_saved), Toast.LENGTH_SHORT).show();
+                    recreate();
                 }
         );
     }
@@ -167,20 +176,25 @@ public class ConfiguracoesActivity extends AppCompatActivity {
     private void abrirDialogNotificacoes() {
         boolean agencia = isAgencia();
 
-        String opcao1 = agencia ? "Todas as notificações comerciais" : "Todas";
-        String opcao2 = "Somente importantes";
-        String opcao3 = "Nenhuma";
+        String opcao1 = agencia
+                ? getString(R.string.notifications_all_agency)
+                : getString(R.string.notifications_all);
+        String opcao2 = getString(R.string.notifications_important);
+        String opcao3 = getString(R.string.notifications_none);
 
         abrirDialogOpcoes(
-                "Notificações",
-                "Escolha o tipo de notificações",
+                getString(R.string.notifications_dialog_title),
+                getString(R.string.notifications_dialog_subtitle),
                 new String[]{opcao1, opcao2, opcao3},
                 new String[]{"todas", "importantes", "nenhuma"},
                 prefs.getString(KEY_NOTIFICACOES, "todas"),
                 valor -> {
                     prefs.edit().putString(KEY_NOTIFICACOES, valor).apply();
+                    if (!"nenhuma".equals(valor)) {
+                        AppNotificationUtils.garantirPermissaoNotificacoes(this);
+                    }
                     atualizarResumoConfiguracoes();
-                    Toast.makeText(this, "Preferência de notificações salva.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, getString(R.string.settings_notifications_saved), Toast.LENGTH_SHORT).show();
                 }
         );
     }
@@ -190,50 +204,55 @@ public class ConfiguracoesActivity extends AppCompatActivity {
         EditText input = view.findViewById(R.id.inputDialogSimples);
 
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(60)});
-        input.setHint(isAgencia() ? "Digite a cidade sede da agência" : "Digite sua cidade");
+        input.setHint(isAgencia() ? R.string.location_hint_agency : R.string.location_hint);
         input.setText(prefs.getString(KEY_CIDADE, ""));
 
         new AlertDialog.Builder(this)
-                .setTitle(isAgencia() ? "Cidade sede" : "Selecionar cidade")
+                .setTitle(isAgencia() ? R.string.location_dialog_title_agency : R.string.location_dialog_title)
                 .setView(view)
-                .setNegativeButton("Cancelar", null)
-                .setNeutralButton("Limpar", (dialog, which) -> {
+                .setNegativeButton(R.string.action_cancel, null)
+                .setNeutralButton(R.string.action_clear, (dialog, which) -> {
                     prefs.edit().remove(KEY_CIDADE).apply();
                     atualizarResumoConfiguracoes();
-                    Toast.makeText(this, "Localização removida.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, getString(R.string.location_removed), Toast.LENGTH_SHORT).show();
                 })
-                .setPositiveButton("Salvar", (dialog, which) -> {
+                .setPositiveButton(R.string.action_save, (dialog, which) -> {
                     String cidade = InputSecurityUtils.sanitizeUserText(input.getText().toString());
 
                     if (cidade.length() < 2) {
-                        Toast.makeText(this, "Digite uma cidade válida.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, getString(R.string.location_invalid), Toast.LENGTH_SHORT).show();
                         return;
                     }
 
                     if (InputSecurityUtils.containsSuspiciousPattern(cidade)) {
-                        Toast.makeText(this, "Conteúdo inválido detectado.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, getString(R.string.content_invalid), Toast.LENGTH_SHORT).show();
                         return;
                     }
 
                     prefs.edit().putString(KEY_CIDADE, cidade).apply();
 
                     atualizarResumoConfiguracoes();
-                    Toast.makeText(this, "Localização salva com sucesso.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, getString(R.string.location_saved), Toast.LENGTH_SHORT).show();
                 })
                 .show();
     }
 
     private void abrirDialogAcessibilidade() {
         abrirDialogOpcoes(
-                "Acessibilidade",
-                "Escolha o modo de acessibilidade",
-                new String[]{"Padrão", "Texto ampliado", "Alto contraste"},
+                getString(R.string.accessibility_dialog_title),
+                getString(R.string.accessibility_dialog_subtitle),
+                new String[]{
+                        getString(R.string.accessibility_default),
+                        getString(R.string.accessibility_large_text),
+                        getString(R.string.accessibility_high_contrast)
+                },
                 new String[]{"padrao", "texto_ampliado", "alto_contraste"},
                 prefs.getString(KEY_ACESSIBILIDADE, "padrao"),
                 valor -> {
                     prefs.edit().putString(KEY_ACESSIBILIDADE, valor).apply();
+                    AppSettingsUtils.aplicarAcessibilidade(this);
                     atualizarResumoConfiguracoes();
-                    Toast.makeText(this, "Preferência de acessibilidade salva.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, getString(R.string.settings_accessibility_saved), Toast.LENGTH_SHORT).show();
                 }
         );
     }
@@ -242,22 +261,22 @@ public class ConfiguracoesActivity extends AppCompatActivity {
         boolean agencia = isAgencia();
 
         String opcao1 = agencia
-                ? "Perfil comercial visível e mostrar e-mail"
-                : "Perfil visível e mostrar e-mail";
+                ? getString(R.string.privacy_profile_visible_email_agency)
+                : getString(R.string.privacy_profile_visible_email);
 
         String opcao2 = agencia
-                ? "Perfil comercial visível sem mostrar e-mail"
-                : "Perfil visível sem mostrar e-mail";
+                ? getString(R.string.privacy_profile_visible_no_email_agency)
+                : getString(R.string.privacy_profile_visible_no_email);
 
         String opcao3 = agencia
-                ? "Perfil comercial mais privado"
-                : "Perfil mais privado";
+                ? getString(R.string.privacy_profile_private_agency)
+                : getString(R.string.privacy_profile_private);
 
         String valorAtual = getValorPrivacidadeAtual();
 
         abrirDialogOpcoes(
-                agencia ? "Privacidade comercial" : "Privacidade",
-                "Escolha a visibilidade do perfil",
+                agencia ? getString(R.string.settings_privacy_agency) : getString(R.string.settings_privacy),
+                getString(R.string.privacy_dialog_subtitle),
                 new String[]{opcao1, opcao2, opcao3},
                 new String[]{"visivel_email", "visivel_sem_email", "privado"},
                 valorAtual,
@@ -271,7 +290,7 @@ public class ConfiguracoesActivity extends AppCompatActivity {
                             .apply();
 
                     atualizarResumoConfiguracoes();
-                    Toast.makeText(this, "Preferências de privacidade salvas.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, getString(R.string.settings_privacy_saved), Toast.LENGTH_SHORT).show();
                 }
         );
     }
@@ -280,12 +299,12 @@ public class ConfiguracoesActivity extends AppCompatActivity {
         String valorAtual = getValorSegurancaAtual();
 
         abrirDialogOpcoes(
-                "Segurança",
-                "Escolha o modo de segurança",
+                getString(R.string.security_dialog_title),
+                getString(R.string.security_dialog_subtitle),
                 new String[]{
-                        "Padrão",
-                        "Reforçado",
-                        "Máximo - bloqueia capturas de tela"
+                        getString(R.string.security_default),
+                        getString(R.string.security_strong),
+                        getString(R.string.security_max)
                 },
                 new String[]{"padrao", "reforcado", "maximo"},
                 valorAtual,
@@ -305,10 +324,10 @@ public class ConfiguracoesActivity extends AppCompatActivity {
                             .putBoolean(KEY_BLOQUEAR_SCREENSHOT, novoBloquearScreenshot)
                             .apply();
 
-                    aplicarProtecaoDeTela();
+                    AppSettingsUtils.aplicarProtecaoDeTela(this);
                     atualizarResumoConfiguracoes();
 
-                    Toast.makeText(this, "Preferências de segurança salvas.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, getString(R.string.settings_security_saved), Toast.LENGTH_SHORT).show();
                 }
         );
     }
@@ -320,7 +339,7 @@ public class ConfiguracoesActivity extends AppCompatActivity {
                                    String valorAtual,
                                    OpcaoSelecionadaCallback callback) {
         if (labels == null || valores == null || labels.length != 3 || valores.length != 3) {
-            Toast.makeText(this, "Opções inválidas.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.settings_invalid_options), Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -367,8 +386,8 @@ public class ConfiguracoesActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setTitle(tituloDialog)
                 .setView(view)
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Salvar", (dialog, which) -> {
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.action_save, (dialog, which) -> {
                     int indexSelecionado = obterIndiceSelecionado(radios);
                     callback.onSelecionado(valores[indexSelecionado]);
                 })
@@ -396,12 +415,12 @@ public class ConfiguracoesActivity extends AppCompatActivity {
 
         switch (idioma) {
             case "en":
-                return "English";
+                return getString(R.string.language_en);
             case "es":
-                return "Español";
+                return getString(R.string.language_es);
             case "pt-BR":
             default:
-                return "Português - Brasil";
+                return getString(R.string.language_pt_br);
         }
     }
 
@@ -410,18 +429,18 @@ public class ConfiguracoesActivity extends AppCompatActivity {
 
         switch (notificacoes) {
             case "importantes":
-                return "Somente importantes";
+                return getString(R.string.notifications_important);
             case "nenhuma":
-                return "Nenhuma";
+                return getString(R.string.notifications_none);
             case "todas":
             default:
-                return "Todas";
+                return getString(R.string.notifications_all);
         }
     }
 
     private String getCidadeSelecionadaLabel() {
         String cidade = prefs.getString(KEY_CIDADE, "");
-        return cidade == null || cidade.trim().isEmpty() ? "Não definida" : cidade.trim();
+        return cidade == null || cidade.trim().isEmpty() ? getString(R.string.location_not_defined) : cidade.trim();
     }
 
     private String getAcessibilidadeSelecionadaLabel() {
@@ -429,12 +448,12 @@ public class ConfiguracoesActivity extends AppCompatActivity {
 
         switch (acessibilidade) {
             case "texto_ampliado":
-                return "Texto ampliado";
+                return getString(R.string.accessibility_large_text);
             case "alto_contraste":
-                return "Alto contraste";
+                return getString(R.string.accessibility_high_contrast);
             case "padrao":
             default:
-                return "Padrão";
+                return getString(R.string.accessibility_default);
         }
     }
 
@@ -444,14 +463,20 @@ public class ConfiguracoesActivity extends AppCompatActivity {
         boolean agencia = isAgencia();
 
         if (!perfilVisivel) {
-            return agencia ? "Comercial mais privado" : "Perfil mais privado";
+            return agencia
+                    ? getString(R.string.privacy_summary_private_agency)
+                    : getString(R.string.privacy_summary_private);
         }
 
         if (mostrarEmail) {
-            return agencia ? "Comercial com e-mail" : "Perfil visível com e-mail";
+            return agencia
+                    ? getString(R.string.privacy_summary_email_agency)
+                    : getString(R.string.privacy_summary_email);
         }
 
-        return agencia ? "Comercial sem e-mail" : "Perfil visível sem e-mail";
+        return agencia
+                ? getString(R.string.privacy_summary_no_email_agency)
+                : getString(R.string.privacy_summary_no_email);
     }
 
     private String getSegurancaSelecionadaLabel() {
@@ -459,14 +484,14 @@ public class ConfiguracoesActivity extends AppCompatActivity {
         boolean bloquearScreenshot = prefs.getBoolean(KEY_BLOQUEAR_SCREENSHOT, false);
 
         if (relogin && bloquearScreenshot) {
-            return "Máximo";
+            return getString(R.string.security_max_summary);
         }
 
         if (relogin) {
-            return "Reforçado";
+            return getString(R.string.security_strong);
         }
 
-        return "Padrão";
+        return getString(R.string.security_default);
     }
 
     private String getValorPrivacidadeAtual() {

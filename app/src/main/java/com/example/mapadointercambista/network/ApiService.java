@@ -103,8 +103,14 @@ public interface ApiService {
     @PUT("foruns/{id}/like")
     Call<ForumResponseDto> curtirForum(@Path("id") String id);
 
+    @DELETE("foruns/{id}/like")
+    Call<ForumResponseDto> removerCurtidaForum(@Path("id") String id);
+
     @PUT("foruns/{id}/deslike")
     Call<ForumResponseDto> descurtirForum(@Path("id") String id);
+
+    @DELETE("foruns/{id}/deslike")
+    Call<ForumResponseDto> removerDescurtidaForum(@Path("id") String id);
 
     @DELETE("foruns/{id}")
     Call<Void> deletarForum(@Path("id") String id);

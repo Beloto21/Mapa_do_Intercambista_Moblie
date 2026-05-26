@@ -613,6 +613,33 @@
                         android:clipToPadding="false"
                         android:paddingStart="8dp"
                         android:paddingEnd="8dp" />
+
+                    <TextView
+                        android:id="@+id/textoTituloPacotesFavoritosConta"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="18dp"
+                        android:text="Pacotes favoritos"
+                        style="@style/TextSectionTitle" />
+
+                    <TextView
+                        android:id="@+id/textoVazioPacotesFavoritosConta"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="Voce ainda nao salvou nenhum pacote."
+                        android:textColor="@color/text_secondary"
+                        android:textSize="14sp"
+                        android:visibility="gone" />
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/listaPacotesFavoritosConta"
+                        android:layout_width="match_parent"
+                        android:layout_height="320dp"
+                        android:layout_marginTop="14dp"
+                        android:clipToPadding="false"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp" />
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 

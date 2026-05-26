@@ -118,13 +118,39 @@ public final class PacoteApiMapper {
             return "Consulte a agência";
         }
 
-        String tipo = sanitizar(tipoDuracao).toLowerCase(Locale.ROOT);
+        String tipo = normalizarUnidadeDuracao(sanitizar(tipoDuracao), duracao);
 
         if (tipo.isEmpty()) {
             tipo = duracao == 1 ? "semana" : "semanas";
         }
 
         return duracao + " " + tipo;
+    }
+
+    private static String normalizarUnidadeDuracao(String tipoDuracao, int duracao) {
+        if (tipoDuracao == null || tipoDuracao.trim().isEmpty()) {
+            return "";
+        }
+
+        String tipo = tipoDuracao.trim().toLowerCase(Locale.ROOT);
+
+        if (tipo.contains("dia")) {
+            return duracao == 1 ? "dia" : "dias";
+        }
+
+        if (tipo.contains("semana")) {
+            return duracao == 1 ? "semana" : "semanas";
+        }
+
+        if (tipo.contains("mes") || tipo.contains("mês") || tipo.contains("mÃªs")) {
+            return duracao == 1 ? "mês" : "meses";
+        }
+
+        if (tipo.contains("ano")) {
+            return duracao == 1 ? "ano" : "anos";
+        }
+
+        return "";
     }
 
     private static String formatarPreco(BigDecimal preco) {

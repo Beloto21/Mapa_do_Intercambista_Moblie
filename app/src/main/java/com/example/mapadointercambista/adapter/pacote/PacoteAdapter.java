@@ -14,12 +14,17 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.mapadointercambista.R;
+import com.example.mapadointercambista.activity.auth.LoginActivity;
 import com.example.mapadointercambista.activity.agencia.AgenciaPublicaActivity;
 import com.example.mapadointercambista.activity.pacotes.DetalhePacoteActivity;
+import com.example.mapadointercambista.model.pacote.PacoteFavoritosStorage;
 import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
+import com.example.mapadointercambista.model.pacote.PacoteStorage;
+import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.util.AnimationUtils;
 import com.example.mapadointercambista.util.PacoteImageUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
@@ -31,15 +36,20 @@ public class PacoteAdapter extends RecyclerView.Adapter<PacoteAdapter.ViewHolder
 
     private final Context context;
     private final List<PacoteIntercambio> lista;
+    private final SessionManager sessionManager;
+    private final PacoteFavoritosStorage favoritosStorage;
 
     public PacoteAdapter(Context context, List<PacoteIntercambio> lista) {
         this.context = context;
         this.lista = lista;
+        this.sessionManager = new SessionManager(context);
+        this.favoritosStorage = new PacoteFavoritosStorage(context);
         setHasStableIds(true);
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
         ImageView imagemPacote;
+        ImageView iconeFavoritoPacote;
         TextView textoTituloPacote;
         TextView textoSubinfoPacote;
         TextView textoAgenciaPacote;
@@ -52,6 +62,7 @@ public class PacoteAdapter extends RecyclerView.Adapter<PacoteAdapter.ViewHolder
             super(itemView);
 
             imagemPacote = itemView.findViewById(R.id.imagemPacote);
+            iconeFavoritoPacote = itemView.findViewById(R.id.iconeFavoritoPacote);
             textoTituloPacote = itemView.findViewById(R.id.textoTituloPacote);
             textoSubinfoPacote = itemView.findViewById(R.id.textoSubinfoPacote);
             textoAgenciaPacote = itemView.findViewById(R.id.textoAgenciaPacote);
@@ -78,6 +89,7 @@ public class PacoteAdapter extends RecyclerView.Adapter<PacoteAdapter.ViewHolder
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_pacote, parent, false);
 
+        ajustarLarguraParaListaHorizontal(parent, view);
         AnimationUtils.applyPressAnimation(view);
         return new ViewHolder(view);
     }
@@ -102,8 +114,87 @@ public class PacoteAdapter extends RecyclerView.Adapter<PacoteAdapter.ViewHolder
 
         PacoteImageUtils.carregarImagemPacote(context, holder.imagemPacote, pacote);
 
+        configurarFavorito(holder, pacote);
         configurarCliqueDoCard(holder, pacote);
         configurarCliqueDaAgencia(holder, pacote);
+    }
+
+    private void ajustarLarguraParaListaHorizontal(@NonNull ViewGroup parent, View view) {
+        if (!(parent instanceof RecyclerView)) {
+            return;
+        }
+
+        RecyclerView recyclerView = (RecyclerView) parent;
+        if (!(recyclerView.getLayoutManager() instanceof LinearLayoutManager)) {
+            return;
+        }
+
+        LinearLayoutManager layoutManager = (LinearLayoutManager) recyclerView.getLayoutManager();
+        if (layoutManager.getOrientation() != LinearLayoutManager.HORIZONTAL) {
+            return;
+        }
+
+        int larguraTela = parent.getResources().getDisplayMetrics().widthPixels;
+        int largura = Math.min(dpToPx(276), Math.max(dpToPx(244), larguraTela - dpToPx(88)));
+
+        RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(
+                largura,
+                RecyclerView.LayoutParams.WRAP_CONTENT
+        );
+        params.setMargins(dpToPx(4), 0, dpToPx(16), 0);
+        view.setLayoutParams(params);
+    }
+
+    private void configurarFavorito(@NonNull ViewHolder holder, PacoteIntercambio pacote) {
+        boolean logado = sessionManager.estaLogado();
+        boolean favorito = logado
+                && pacote != null
+                && favoritosStorage.isFavorito(sessionManager.getEmailUsuario(), pacote.getId());
+
+        atualizarIconeFavorito(holder, favorito);
+
+        holder.iconeFavoritoPacote.setContentDescription(
+                favorito ? "Remover pacote dos favoritos" : "Adicionar pacote aos favoritos"
+        );
+
+        holder.iconeFavoritoPacote.setOnClickListener(v -> {
+            if (!sessionManager.estaLogado()) {
+                Toast.makeText(context, "Entre em sua conta para favoritar pacotes.", Toast.LENGTH_SHORT).show();
+                context.startActivity(new Intent(context, LoginActivity.class));
+                return;
+            }
+
+            if (sessionManager.isContaAgencia()) {
+                Toast.makeText(context, "Favoritos de pacote estao disponiveis para intercambistas.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            if (pacote == null || pacote.getId() == null || pacote.getId().trim().isEmpty()) {
+                Toast.makeText(context, "Pacote indisponivel para favoritar.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            new PacoteStorage(context).adicionarPacote(pacote);
+
+            boolean agoraFavorito = favoritosStorage.toggleFavorito(
+                    sessionManager.getEmailUsuario(),
+                    pacote.getId()
+            );
+
+            atualizarIconeFavorito(holder, agoraFavorito);
+            holder.iconeFavoritoPacote.setContentDescription(
+                    agoraFavorito ? "Remover pacote dos favoritos" : "Adicionar pacote aos favoritos"
+            );
+            AnimationUtils.playBounce(holder.iconeFavoritoPacote);
+        });
+    }
+
+    private void atualizarIconeFavorito(@NonNull ViewHolder holder, boolean favorito) {
+        holder.iconeFavoritoPacote.setColorFilter(ContextCompat.getColor(
+                context,
+                favorito ? R.color.favorite_active : R.color.white
+        ));
+        holder.iconeFavoritoPacote.setAlpha(favorito ? 1f : 0.92f);
     }
 
     private void configurarCliqueDoCard(@NonNull ViewHolder holder, PacoteIntercambio pacote) {
@@ -225,6 +316,10 @@ public class PacoteAdapter extends RecyclerView.Adapter<PacoteAdapter.ViewHolder
         }
 
         return valor.trim();
+    }
+
+    private int dpToPx(int dp) {
+        return (int) (dp * context.getResources().getDisplayMetrics().density + 0.5f);
     }
 
     @Override

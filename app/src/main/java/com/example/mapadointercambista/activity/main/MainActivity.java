@@ -32,6 +32,8 @@ import com.example.mapadointercambista.adapter.destino.DestinoAdapter;
 import com.example.mapadointercambista.adapter.forum.PostForumAdapter;
 import com.example.mapadointercambista.adapter.home.CarrosselAdapter;
 import com.example.mapadointercambista.adapter.pacote.PacoteAdapter;
+import com.example.mapadointercambista.dto.response.DestinoResponseDto;
+import com.example.mapadointercambista.dto.response.ForumResponseDto;
 import com.example.mapadointercambista.model.destino.Destino;
 import com.example.mapadointercambista.model.destino.DestinoRepository;
 import com.example.mapadointercambista.model.destino.DestinoStorage;
@@ -43,13 +45,25 @@ import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
 import com.example.mapadointercambista.model.pacote.PacoteStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
+import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.util.AnimationUtils;
+import com.example.mapadointercambista.util.AppNotificationUtils;
+import com.example.mapadointercambista.util.AppSettingsUtils;
+import com.example.mapadointercambista.util.ForumApiMapper;
+import com.example.mapadointercambista.util.ForumReactionStorage;
 import com.example.mapadointercambista.util.InputSecurityUtils;
+import com.example.mapadointercambista.util.PacoteApiMapper;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -112,6 +126,7 @@ public class MainActivity extends AppCompatActivity {
         favoritosStorage = new FavoritosStorage(this);
 
         aplicarModoImersivo();
+        AppSettingsUtils.aplicarPreferencias(this);
         configurarInsets();
         inicializarViews();
         configurarCarrossel();
@@ -121,7 +136,6 @@ public class MainActivity extends AppCompatActivity {
         aplicarMicrointeracoesHome();
         mostrarSkeletonHome(true);
         carregarDadosIniciais();
-        mostrarSkeletonHome(false);
 
         BottomNavigationView bottomNav = findViewById(R.id.bottomNavigation);
         NavigationHelper.configurarBottomNavigation(this, bottomNav, R.id.nav_home);
@@ -329,8 +343,77 @@ public class MainActivity extends AppCompatActivity {
         carregarForumHomeBase();
         carregarFavoritosHomeBase();
         aplicarBuscaHome();
+        carregarDadosApiHome();
+        listaPacotesHome.postDelayed(() -> mostrarSkeletonHome(false), 1200);
 
         dadosCarregados = true;
+    }
+
+    private void carregarDadosApiHome() {
+        carregarPacotesHomeApi();
+        carregarForumHomeApi();
+    }
+
+    private void carregarPacotesHomeApi() {
+        ApiClient.getApiService(this)
+                .getPacotes()
+                .enqueue(new Callback<List<DestinoResponseDto>>() {
+                    @Override
+                    public void onResponse(Call<List<DestinoResponseDto>> call,
+                                           Response<List<DestinoResponseDto>> response) {
+                        mostrarSkeletonHome(false);
+
+                        if (!response.isSuccessful() || response.body() == null) {
+                            return;
+                        }
+
+                        List<PacoteIntercambio> pacotesApi = PacoteApiMapper.mapearLista(response.body());
+                        List<PacoteIntercambio> pacotesMesclados = mesclarPacotesHome(pacotesApi);
+
+                        todosPacotesHome.clear();
+                        adicionarPacotesHomeLimitados(pacotesMesclados);
+                        aplicarBuscaHome();
+                    }
+
+                    @Override
+                    public void onFailure(Call<List<DestinoResponseDto>> call, Throwable t) {
+                        mostrarSkeletonHome(false);
+                    }
+                });
+    }
+
+    private void carregarForumHomeApi() {
+        ApiClient.getApiService(this)
+                .listarForuns()
+                .enqueue(new Callback<List<ForumResponseDto>>() {
+                    @Override
+                    public void onResponse(Call<List<ForumResponseDto>> call,
+                                           Response<List<ForumResponseDto>> response) {
+                        if (!response.isSuccessful() || response.body() == null) {
+                            return;
+                        }
+
+                        ForumStorage forumStorage = new ForumStorage(MainActivity.this);
+                        List<PostForum> postsApi = ForumApiMapper.mapearForuns(response.body());
+                        List<PostForum> postsMesclados = mesclarPostsHome(postsApi, forumStorage.carregarPosts());
+
+                        forumStorage.salvarPosts(postsMesclados);
+                        AppNotificationUtils.notificarNovosPosts(MainActivity.this, postsMesclados);
+
+                        todosPostsHome.clear();
+                        int limite = Math.min(postsMesclados.size(), LIMITE_POSTS_HOME);
+                        for (int i = 0; i < limite; i++) {
+                            todosPostsHome.add(postsMesclados.get(i));
+                        }
+
+                        aplicarBuscaHome();
+                    }
+
+                    @Override
+                    public void onFailure(Call<List<ForumResponseDto>> call, Throwable t) {
+                        // Mantem os posts locais quando a API nao responde.
+                    }
+                });
     }
 
     private void carregarPacotesHomeBase() {
@@ -338,10 +421,7 @@ public class MainActivity extends AppCompatActivity {
 
         todosPacotesHome.clear();
 
-        int limite = Math.min(pacotes.size(), LIMITE_PACOTES_HOME);
-        for (int i = 0; i < limite; i++) {
-            todosPacotesHome.add(pacotes.get(i));
-        }
+        adicionarPacotesHomeLimitados(pacotes);
     }
 
     private void carregarForumHomeBase() {
@@ -359,6 +439,168 @@ public class MainActivity extends AppCompatActivity {
         for (int i = 0; i < limite; i++) {
             todosPostsHome.add(posts.get(i));
         }
+    }
+
+    private void adicionarPacotesHomeLimitados(List<PacoteIntercambio> pacotes) {
+        if (pacotes == null) {
+            return;
+        }
+
+        int adicionados = 0;
+        for (PacoteIntercambio pacote : pacotes) {
+            if (pacote == null || !pacote.isAtivo()) {
+                continue;
+            }
+
+            todosPacotesHome.add(pacote);
+            adicionados++;
+
+            if (adicionados >= LIMITE_PACOTES_HOME) {
+                break;
+            }
+        }
+    }
+
+    private List<PacoteIntercambio> mesclarPacotesHome(List<PacoteIntercambio> pacotesApi) {
+        Map<String, PacoteIntercambio> mapa = new LinkedHashMap<>();
+        PacoteStorage storage = new PacoteStorage(this);
+        List<PacoteIntercambio> locais = storage.carregarPacotes();
+        Map<String, PacoteIntercambio> locaisPorId = new LinkedHashMap<>();
+
+        for (PacoteIntercambio local : locais) {
+            if (local != null && local.getId() != null) {
+                locaisPorId.put(local.getId(), local);
+            }
+        }
+
+        if (pacotesApi != null) {
+            for (PacoteIntercambio pacoteApi : pacotesApi) {
+                if (pacoteApi == null || pacoteApi.getId() == null) {
+                    continue;
+                }
+
+                PacoteIntercambio local = locaisPorId.get(pacoteApi.getId());
+                if (local != null) {
+                    aplicarDadosLocaisNoPacoteApi(pacoteApi, local);
+                }
+
+                mapa.put(pacoteApi.getId(), pacoteApi);
+            }
+        }
+
+        for (PacoteIntercambio local : locais) {
+            if (local == null || local.getId() == null) {
+                continue;
+            }
+
+            if (local.getId().startsWith("pacote_") && !mapa.containsKey(local.getId())) {
+                mapa.put(local.getId(), local);
+            }
+        }
+
+        return new ArrayList<>(mapa.values());
+    }
+
+    private void aplicarDadosLocaisNoPacoteApi(PacoteIntercambio pacoteApi,
+                                               PacoteIntercambio pacoteLocal) {
+        if (pacoteApi == null || pacoteLocal == null) {
+            return;
+        }
+
+        if (pacoteApi.getListaAvaliacoes() == null || pacoteApi.getListaAvaliacoes().isEmpty()) {
+            pacoteApi.setListaAvaliacoes(pacoteLocal.getListaAvaliacoes());
+        }
+
+        pacoteApi.setVisualizacoes(Math.max(pacoteApi.getVisualizacoes(), pacoteLocal.getVisualizacoes()));
+    }
+
+    private List<PostForum> mesclarPostsHome(List<PostForum> postsApi, List<PostForum> postsLocais) {
+        Map<String, PostForum> mapa = new LinkedHashMap<>();
+        Map<String, PostForum> locaisPorId = new LinkedHashMap<>();
+
+        if (postsLocais != null) {
+            for (PostForum postLocal : postsLocais) {
+                if (postLocal != null && postLocal.getId() != null) {
+                    locaisPorId.put(postLocal.getId(), postLocal);
+                }
+            }
+        }
+
+        if (postsApi != null) {
+            for (PostForum post : postsApi) {
+                if (post != null && post.getId() != null) {
+                    PostForum local = locaisPorId.get(post.getId());
+                    if (local != null) {
+                        mesclarEstadoLocalNoPostApi(post, local);
+                    }
+                    aplicarAjustesReacaoApi(post);
+                    mapa.put(post.getId(), post);
+                }
+            }
+        }
+
+        if (postsLocais != null) {
+            for (PostForum post : postsLocais) {
+                if (post != null && post.getId() != null && !mapa.containsKey(post.getId())) {
+                    mapa.put(post.getId(), post);
+                }
+            }
+        }
+
+        return new ArrayList<>(mapa.values());
+    }
+
+    private void mesclarEstadoLocalNoPostApi(PostForum postApi, PostForum postLocal) {
+        if (postApi == null || postLocal == null) {
+            return;
+        }
+
+        if (postLocal.getRespostas() != null && !postLocal.getRespostas().isEmpty()) {
+            postApi.setRespostas(postLocal.getRespostas());
+            postApi.setQuantidadeRespostasServidor(Math.max(
+                    postApi.getQuantidadeRespostas(),
+                    postLocal.getQuantidadeRespostas()
+            ));
+        }
+
+        boolean temReacaoLocal = (postLocal.getUsuariosLike() != null && !postLocal.getUsuariosLike().isEmpty())
+                || (postLocal.getUsuariosDislike() != null && !postLocal.getUsuariosDislike().isEmpty());
+
+        if (temReacaoLocal) {
+            postApi.setUsuariosLike(postLocal.getUsuariosLike());
+            postApi.setUsuariosDislike(postLocal.getUsuariosDislike());
+            postApi.setLikesServidor(postLocal.getLikes());
+            postApi.setDislikesServidor(postLocal.getDislikes());
+        }
+    }
+
+    private void aplicarAjustesReacaoApi(PostForum postApi) {
+        if (postApi == null || postApi.getId() == null) {
+            return;
+        }
+
+        ForumReactionStorage reactionStorage = new ForumReactionStorage(this);
+        String usuarioKey = getUsuarioReacaoKey();
+        int ajusteLikes = reactionStorage.getAjusteLikePost(usuarioKey, postApi.getId());
+        int ajusteDislikes = reactionStorage.getAjusteDislikePost(usuarioKey, postApi.getId());
+
+        if (ajusteLikes != 0) {
+            postApi.setLikesServidor(Math.max(postApi.getLikes() + ajusteLikes, 0));
+        }
+
+        if (ajusteDislikes != 0) {
+            postApi.setDislikesServidor(Math.max(postApi.getDislikes() + ajusteDislikes, 0));
+        }
+    }
+
+    private String getUsuarioReacaoKey() {
+        String email = sessionManager.getEmailUsuario();
+        if (email != null && !email.trim().isEmpty()) {
+            return email.trim().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        String username = sessionManager.getUsernameAutorForum();
+        return username != null ? username.trim().toLowerCase(java.util.Locale.ROOT) : "";
     }
 
     private void carregarFavoritosHomeBase() {
@@ -549,12 +791,14 @@ public class MainActivity extends AppCompatActivity {
         carregarForumHomeBase();
         carregarFavoritosHomeBase();
         aplicarBuscaHome();
+        carregarDadosApiHome();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         aplicarModoImersivo();
+        AppSettingsUtils.aplicarPreferencias(this);
     }
 
     @Override

@@ -48,13 +48,17 @@
                 android:textStyle="bold" />
 
             <ImageView
+                android:id="@+id/iconeFavoritoPacote"
                 android:layout_width="38dp"
                 android:layout_height="38dp"
                 android:layout_gravity="top|end"
                 android:layout_margin="10dp"
                 android:background="@drawable/bg_carrossel_nav"
+                android:clickable="true"
+                android:contentDescription="Adicionar pacote aos favoritos"
+                android:focusable="true"
                 android:padding="8dp"
-                android:src="@drawable/ic_world"
+                android:src="@drawable/ic_favorite"
                 app:tint="@color/white" />
         </FrameLayout>
 

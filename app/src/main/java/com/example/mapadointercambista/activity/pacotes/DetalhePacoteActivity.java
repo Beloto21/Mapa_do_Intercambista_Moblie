@@ -13,6 +13,7 @@ import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -23,6 +24,7 @@ import com.example.mapadointercambista.activity.agencia.HomeAgenciaActivity;
 import com.example.mapadointercambista.adapter.pacote.AvaliacaoPacoteAdapter;
 import com.example.mapadointercambista.dto.response.DestinoResponseDto;
 import com.example.mapadointercambista.model.pacote.AvaliacaoPacote;
+import com.example.mapadointercambista.model.pacote.PacoteFavoritosStorage;
 import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
 import com.example.mapadointercambista.model.pacote.PacoteStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
@@ -30,6 +32,7 @@ import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.util.AgenciaImageUtils;
 import com.example.mapadointercambista.util.AnimationUtils;
+import com.example.mapadointercambista.util.AppSettingsUtils;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.PacoteApiMapper;
 import com.example.mapadointercambista.util.PacoteImageUtils;
@@ -52,6 +55,7 @@ public class DetalhePacoteActivity extends AppCompatActivity {
     private PacoteIntercambio pacoteAtual;
     private SessionManager sessionManager;
     private PacoteStorage pacoteStorage;
+    private PacoteFavoritosStorage pacoteFavoritosStorage;
 
     private ImageView imagemPacoteDetalhe;
     private ImageView botaoVoltarDetalhePacote;
@@ -75,6 +79,7 @@ public class DetalhePacoteActivity extends AppCompatActivity {
     private TextView textoUsernameAgenciaPacoteDetalhe;
 
     private MaterialButton botaoTenhoInteressePacote;
+    private MaterialButton botaoFavoritarPacote;
     private MaterialButton botaoVerDestinoRelacionado;
     private MaterialButton botaoAvaliarPacote;
     private MaterialButton botaoEditarPacoteDetalhe;
@@ -100,6 +105,7 @@ public class DetalhePacoteActivity extends AppCompatActivity {
 
         sessionManager = new SessionManager(this);
         pacoteStorage = new PacoteStorage(this);
+        pacoteFavoritosStorage = new PacoteFavoritosStorage(this);
 
         pacoteAtual = (PacoteIntercambio) getIntent().getSerializableExtra("pacote");
 
@@ -110,6 +116,7 @@ public class DetalhePacoteActivity extends AppCompatActivity {
         }
 
         aplicarModoImersivo();
+        AppSettingsUtils.aplicarPreferencias(this);
         inicializarViews();
         configurarListaAvaliacoes();
         registrarVisualizacaoPacote();
@@ -126,6 +133,7 @@ public class DetalhePacoteActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         aplicarModoImersivo();
+        AppSettingsUtils.aplicarPreferencias(this);
 
         atualizarComCopiaLocalSeExistir();
         preencherDadosPacote();
@@ -164,6 +172,7 @@ public class DetalhePacoteActivity extends AppCompatActivity {
         ratingPacoteDetalhe = findViewById(R.id.ratingPacoteDetalhe);
 
         botaoTenhoInteressePacote = findViewById(R.id.botaoTenhoInteressePacote);
+        botaoFavoritarPacote = findViewById(R.id.botaoFavoritarPacote);
         botaoVerDestinoRelacionado = findViewById(R.id.botaoVerDestinoRelacionado);
         botaoAvaliarPacote = findViewById(R.id.botaoAvaliarPacote);
         botaoEditarPacoteDetalhe = findViewById(R.id.botaoEditarPacoteDetalhe);
@@ -417,6 +426,7 @@ public class DetalhePacoteActivity extends AppCompatActivity {
         textoStatusPacoteDetalhe.setText(pacoteAtual.isAtivo() ? "Ativo" : "Indisponível");
 
         configurarVisibilidadeAcoesPorPerfil();
+        atualizarBotaoFavoritoPacote();
     }
 
     private void preencherDadosAgenciaDoPacote() {
@@ -493,6 +503,7 @@ public class DetalhePacoteActivity extends AppCompatActivity {
         if (agenciaDona) {
             botaoTenhoInteressePacote.setEnabled(false);
             botaoTenhoInteressePacote.setText("Seu pacote");
+            botaoFavoritarPacote.setVisibility(View.GONE);
 
             botaoAvaliarPacote.setVisibility(View.GONE);
             botaoAlterarStatusPacoteDetalhe.setText(pacoteAtivo ? "Desativar" : "Ativar");
@@ -502,11 +513,13 @@ public class DetalhePacoteActivity extends AppCompatActivity {
         if (agenciaLogada) {
             botaoTenhoInteressePacote.setEnabled(false);
             botaoTenhoInteressePacote.setText("Disponível para intercambistas");
+            botaoFavoritarPacote.setVisibility(View.GONE);
             botaoAvaliarPacote.setVisibility(View.GONE);
             return;
         }
 
         botaoAvaliarPacote.setVisibility(View.VISIBLE);
+        botaoFavoritarPacote.setVisibility(View.VISIBLE);
 
         if (!pacoteAtivo) {
             botaoTenhoInteressePacote.setEnabled(false);
@@ -544,6 +557,11 @@ public class DetalhePacoteActivity extends AppCompatActivity {
             }
 
             Toast.makeText(this, "Interesse registrado! Em breve a agência poderá responder você.", Toast.LENGTH_LONG).show();
+        });
+
+        botaoFavoritarPacote.setOnClickListener(v -> {
+            AnimationUtils.playBounce(v);
+            alternarFavoritoPacote();
         });
 
         botaoAvaliarPacote.setOnClickListener(v -> {
@@ -763,6 +781,7 @@ public class DetalhePacoteActivity extends AppCompatActivity {
     private void aplicarMicrointeracoes() {
         AnimationUtils.applyPressAnimation(botaoVoltarDetalhePacote);
         AnimationUtils.applyPressAnimation(botaoTenhoInteressePacote);
+        AnimationUtils.applyPressAnimation(botaoFavoritarPacote);
         AnimationUtils.applyPressAnimation(botaoAvaliarPacote);
         AnimationUtils.applyPressAnimation(botaoEditarPacoteDetalhe);
         AnimationUtils.applyPressAnimation(botaoAlterarStatusPacoteDetalhe);
@@ -776,6 +795,58 @@ public class DetalhePacoteActivity extends AppCompatActivity {
         return pacote != null
                 && pacote.getId() != null
                 && pacote.getId().startsWith("pacote_");
+    }
+
+    private void alternarFavoritoPacote() {
+        if (pacoteAtual == null || isBlank(pacoteAtual.getId())) {
+            Toast.makeText(this, "Pacote indisponivel para favoritar.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (!sessionManager.estaLogado()) {
+            Toast.makeText(this, "Entre em uma conta de intercambista para salvar pacotes.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (sessionManager.isContaAgencia()) {
+            Toast.makeText(this, "Favoritos de pacote estao disponiveis para intercambistas.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        garantirPacoteExisteLocalmente(pacoteAtual);
+
+        boolean agoraFavorito = pacoteFavoritosStorage.toggleFavorito(
+                sessionManager.getEmailUsuario(),
+                pacoteAtual.getId()
+        );
+
+        atualizarBotaoFavoritoPacote();
+
+        Toast.makeText(
+                this,
+                agoraFavorito ? "Pacote salvo nos favoritos." : "Pacote removido dos favoritos.",
+                Toast.LENGTH_SHORT
+        ).show();
+    }
+
+    private void atualizarBotaoFavoritoPacote() {
+        if (botaoFavoritarPacote == null || pacoteAtual == null) {
+            return;
+        }
+
+        boolean favorito = sessionManager.estaLogado()
+                && !sessionManager.isContaAgencia()
+                && pacoteFavoritosStorage.isFavorito(sessionManager.getEmailUsuario(), pacoteAtual.getId());
+
+        botaoFavoritarPacote.setText(favorito ? "Pacote salvo" : "Salvar pacote");
+        botaoFavoritarPacote.setIconTint(ContextCompat.getColorStateList(
+                this,
+                favorito ? R.color.favorite_active : R.color.brand_blue
+        ));
+        botaoFavoritarPacote.setTextColor(ContextCompat.getColor(
+                this,
+                favorito ? R.color.favorite_active : R.color.brand_blue
+        ));
     }
 
     private boolean isBlank(String valor) {

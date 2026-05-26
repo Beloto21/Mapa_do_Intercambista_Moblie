@@ -29,6 +29,7 @@ import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.ui.decoration.GridSpacingItemDecoration;
 import com.example.mapadointercambista.util.AnimationUtils;
+import com.example.mapadointercambista.util.AppSettingsUtils;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.PacoteApiMapper;
 import com.example.mapadointercambista.util.TransitionHelper;
@@ -78,6 +79,7 @@ public class PacotesActivity extends AppCompatActivity {
         setContentView(R.layout.activity_pacotes);
 
         aplicarModoImersivo();
+        AppSettingsUtils.aplicarPreferencias(this);
         inicializarViews();
         aplicarFiltroInicialPorDestino();
         configurarLista();
@@ -94,6 +96,7 @@ public class PacotesActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         aplicarModoImersivo();
+        AppSettingsUtils.aplicarPreferencias(this);
         carregarPacotes();
     }
 

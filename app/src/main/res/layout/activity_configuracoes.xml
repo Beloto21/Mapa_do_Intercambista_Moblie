@@ -29,7 +29,7 @@
                 android:layout_width="38dp"
                 android:layout_height="38dp"
                 android:background="@drawable/bg_carrossel_nav"
-                android:contentDescription="Voltar"
+                android:contentDescription="@string/action_back"
                 android:padding="9dp"
                 android:src="@drawable/ic_arrow_left"
                 app:tint="@color/text_on_primary" />
@@ -45,7 +45,7 @@
                     android:id="@+id/textoTituloConfiguracoes"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Configurações"
+                    android:text="@string/settings_title"
                     android:textColor="@color/text_primary"
                     android:textSize="26sp"
                     android:textStyle="bold" />
@@ -55,7 +55,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
-                    android:text="Personalize o aplicativo do seu jeito"
+                    android:text="@string/settings_subtitle"
                     android:textColor="@color/text_secondary"
                     android:textSize="14sp" />
             </LinearLayout>
@@ -65,7 +65,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
-            android:text="Preferências gerais"
+            android:text="@string/settings_section_general"
             style="@style/TextSectionTitle" />
 
         <androidx.cardview.widget.CardView
@@ -94,7 +94,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Idioma"
+                        android:text="@string/settings_language"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -103,7 +103,7 @@
                         android:id="@+id/textoValorIdiomaConfiguracoes"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Português - Brasil"
+                        android:text="@string/language_pt_br"
                         android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -126,7 +126,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Notificações"
+                        android:text="@string/settings_notifications"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -135,7 +135,7 @@
                         android:id="@+id/textoValorNotificacoesConfiguracoes"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Todas"
+                        android:text="@string/notifications_all"
                         android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -159,7 +159,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Localização"
+                        android:text="@string/settings_location"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -168,7 +168,7 @@
                         android:id="@+id/textoValorLocalizacaoConfiguracoes"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Não definida"
+                        android:text="@string/location_not_defined"
                         android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -191,7 +191,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Acessibilidade"
+                        android:text="@string/settings_accessibility"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -200,7 +200,7 @@
                         android:id="@+id/textoValorAcessibilidadeConfiguracoes"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Padrão"
+                        android:text="@string/accessibility_default"
                         android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -212,7 +212,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
-            android:text="Privacidade e segurança"
+            android:text="@string/settings_section_privacy"
             style="@style/TextSectionTitle" />
 
         <androidx.cardview.widget.CardView
@@ -242,7 +242,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Privacidade"
+                        android:text="@string/settings_privacy"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -251,7 +251,7 @@
                         android:id="@+id/textoValorPrivacidadeConfiguracoes"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Perfil visível sem e-mail"
+                        android:text="@string/privacy_summary_no_email"
                         android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -274,7 +274,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Segurança"
+                        android:text="@string/settings_security"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -283,7 +283,7 @@
                         android:id="@+id/textoValorSegurancaConfiguracoes"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Padrão"
+                        android:text="@string/security_default"
                         android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -295,7 +295,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
-            android:text="Ajuda e documentos"
+            android:text="@string/settings_section_help"
             style="@style/TextSectionTitle" />
 
         <androidx.cardview.widget.CardView
@@ -324,7 +324,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Termos de uso"
+                        android:text="@string/settings_terms"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -356,7 +356,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Suporte"
+                        android:text="@string/settings_support"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />

@@ -290,6 +290,16 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
     }
 
     private void curtirPostApi(PostForum post, ViewHolder holder) {
+        if (ForumReactionStorage.REACAO_LIKE.equals(getReacaoApiAtual(post))) {
+            removerCurtidaPostApi(post, holder);
+            return;
+        }
+
+        if (reactionStorage.getAjusteLikePost(getUsuarioReacaoKey(), post.getId()) < 0) {
+            restaurarReacaoApiCompensada(post, holder, true);
+            return;
+        }
+
         ApiClient.getApiService(context)
                 .curtirForum(post.getId())
                 .enqueue(new Callback<ForumResponseDto>() {
@@ -307,6 +317,7 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
                             return;
                         }
 
+                        aplicarAjustesApiPendentes(atualizado);
                         reactionStorage.salvarReacaoPost(
                                 getUsuarioReacaoKey(),
                                 post.getId(),
@@ -325,6 +336,16 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
     }
 
     private void descurtirPostApi(PostForum post, ViewHolder holder) {
+        if (ForumReactionStorage.REACAO_DISLIKE.equals(getReacaoApiAtual(post))) {
+            removerDescurtidaPostApi(post, holder);
+            return;
+        }
+
+        if (reactionStorage.getAjusteDislikePost(getUsuarioReacaoKey(), post.getId()) < 0) {
+            restaurarReacaoApiCompensada(post, holder, false);
+            return;
+        }
+
         ApiClient.getApiService(context)
                 .descurtirForum(post.getId())
                 .enqueue(new Callback<ForumResponseDto>() {
@@ -342,6 +363,7 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
                             return;
                         }
 
+                        aplicarAjustesApiPendentes(atualizado);
                         reactionStorage.salvarReacaoPost(
                                 getUsuarioReacaoKey(),
                                 post.getId(),
@@ -359,6 +381,173 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
                 });
     }
 
+    private void removerCurtidaPostApi(PostForum post, ViewHolder holder) {
+        ApiClient.getApiService(context)
+                .removerCurtidaForum(post.getId())
+                .enqueue(new Callback<ForumResponseDto>() {
+                    @Override
+                    public void onResponse(Call<ForumResponseDto> call,
+                                           Response<ForumResponseDto> response) {
+                        if (!response.isSuccessful() || response.body() == null) {
+                            if (response.code() == 409) {
+                                aplicarRemocaoApiCompensada(post, holder, true);
+                                return;
+                            }
+
+                            Toast.makeText(context, "Nao foi possivel remover a curtida agora.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        PostForum atualizado = ForumApiMapper.mapearForum(response.body());
+                        if (atualizado == null) {
+                            Toast.makeText(context, "Resposta invalida da API.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        reactionStorage.salvarAjusteLikePost(getUsuarioReacaoKey(), post.getId(), 0);
+                        aplicarAjustesApiPendentes(atualizado);
+                        reactionStorage.salvarReacaoPost(
+                                getUsuarioReacaoKey(),
+                                post.getId(),
+                                ForumReactionStorage.REACAO_NENHUMA
+                        );
+                        aplicarEstadoLocalAposRemoverReacao(atualizado, post, true);
+                        salvarEAtualizarItem(atualizado, holder);
+                    }
+
+                    @Override
+                    public void onFailure(Call<ForumResponseDto> call, Throwable t) {
+                        Toast.makeText(context, "Falha ao sincronizar remocao da curtida.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void removerDescurtidaPostApi(PostForum post, ViewHolder holder) {
+        ApiClient.getApiService(context)
+                .removerDescurtidaForum(post.getId())
+                .enqueue(new Callback<ForumResponseDto>() {
+                    @Override
+                    public void onResponse(Call<ForumResponseDto> call,
+                                           Response<ForumResponseDto> response) {
+                        if (!response.isSuccessful() || response.body() == null) {
+                            if (response.code() == 409) {
+                                aplicarRemocaoApiCompensada(post, holder, false);
+                                return;
+                            }
+
+                            Toast.makeText(context, "Nao foi possivel remover a descurtida agora.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        PostForum atualizado = ForumApiMapper.mapearForum(response.body());
+                        if (atualizado == null) {
+                            Toast.makeText(context, "Resposta invalida da API.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        reactionStorage.salvarAjusteDislikePost(getUsuarioReacaoKey(), post.getId(), 0);
+                        aplicarAjustesApiPendentes(atualizado);
+                        reactionStorage.salvarReacaoPost(
+                                getUsuarioReacaoKey(),
+                                post.getId(),
+                                ForumReactionStorage.REACAO_NENHUMA
+                        );
+                        aplicarEstadoLocalAposRemoverReacao(atualizado, post, false);
+                        salvarEAtualizarItem(atualizado, holder);
+                    }
+
+                    @Override
+                    public void onFailure(Call<ForumResponseDto> call, Throwable t) {
+                        Toast.makeText(context, "Falha ao sincronizar remocao da descurtida.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void aplicarRemocaoApiCompensada(PostForum post, ViewHolder holder, boolean likeRemovido) {
+        if (post == null || post.getId() == null) {
+            return;
+        }
+
+        String usuarioKey = getUsuarioReacaoKey();
+        reactionStorage.salvarReacaoPost(usuarioKey, post.getId(), ForumReactionStorage.REACAO_NENHUMA);
+
+        if (likeRemovido) {
+            reactionStorage.salvarAjusteLikePost(usuarioKey, post.getId(), -1);
+            removerUsuarioDaLista(post.getUsuariosLike());
+            post.setLikesServidor(Math.max(post.getLikes() - 1, 0));
+        } else {
+            reactionStorage.salvarAjusteDislikePost(usuarioKey, post.getId(), -1);
+            removerUsuarioDaLista(post.getUsuariosDislike());
+            post.setDislikesServidor(Math.max(post.getDislikes() - 1, 0));
+        }
+
+        salvarEAtualizarItem(post, holder);
+    }
+
+    private void restaurarReacaoApiCompensada(PostForum post, ViewHolder holder, boolean like) {
+        if (post == null || post.getId() == null) {
+            return;
+        }
+
+        String usuarioKey = getUsuarioReacaoKey();
+        reactionStorage.salvarReacaoPost(
+                usuarioKey,
+                post.getId(),
+                like ? ForumReactionStorage.REACAO_LIKE : ForumReactionStorage.REACAO_DISLIKE
+        );
+
+        if (like) {
+            reactionStorage.salvarAjusteLikePost(usuarioKey, post.getId(), 0);
+            adicionarUsuarioNaLista(post.getUsuariosLike());
+            removerUsuarioDaLista(post.getUsuariosDislike());
+            post.setLikesServidor(post.getLikes() + 1);
+        } else {
+            reactionStorage.salvarAjusteDislikePost(usuarioKey, post.getId(), 0);
+            adicionarUsuarioNaLista(post.getUsuariosDislike());
+            removerUsuarioDaLista(post.getUsuariosLike());
+            post.setDislikesServidor(post.getDislikes() + 1);
+        }
+
+        salvarEAtualizarItem(post, holder);
+    }
+
+    private void aplicarAjustesApiPendentes(PostForum post) {
+        if (post == null || post.getId() == null) {
+            return;
+        }
+
+        String usuarioKey = getUsuarioReacaoKey();
+        int ajusteLikes = reactionStorage.getAjusteLikePost(usuarioKey, post.getId());
+        int ajusteDislikes = reactionStorage.getAjusteDislikePost(usuarioKey, post.getId());
+
+        if (ajusteLikes != 0) {
+            post.setLikesServidor(Math.max(post.getLikes() + ajusteLikes, 0));
+        }
+
+        if (ajusteDislikes != 0) {
+            post.setDislikesServidor(Math.max(post.getDislikes() + ajusteDislikes, 0));
+        }
+    }
+
+    private void adicionarUsuarioNaLista(List<String> usuarios) {
+        if (usuarios == null) {
+            return;
+        }
+
+        String email = normalizarEmail(sessionManager.getEmailUsuario());
+        if (!email.isEmpty() && !usuarios.contains(email)) {
+            usuarios.add(email);
+        }
+    }
+
+    private void removerUsuarioDaLista(List<String> usuarios) {
+        if (usuarios == null) {
+            return;
+        }
+
+        usuarios.remove(normalizarEmail(sessionManager.getEmailUsuario()));
+    }
+
     private void aplicarEstadoLocalAposReacao(PostForum atualizado, PostForum anterior, boolean like) {
         atualizado.setRespostas(anterior.getRespostas());
         atualizado.setQuantidadeRespostasServidor(anterior.getQuantidadeRespostas());
@@ -369,6 +558,32 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
         ArrayList<String> dislikes = new ArrayList<>(anterior.getUsuariosDislike() != null ? anterior.getUsuariosDislike() : new ArrayList<>());
 
         alternarReacaoLocal(likes, dislikes, sessionManager.getEmailUsuario(), like);
+
+        atualizado.setUsuariosLike(likes);
+        atualizado.setUsuariosDislike(dislikes);
+    }
+
+    private void aplicarEstadoLocalAposRemoverReacao(PostForum atualizado,
+                                                     PostForum anterior,
+                                                     boolean likeRemovido) {
+        atualizado.setRespostas(anterior.getRespostas());
+        atualizado.setQuantidadeRespostasServidor(anterior.getQuantidadeRespostas());
+        atualizado.setAutorUsername(anterior.getAutorUsername());
+        atualizado.setAutorAgencia(anterior.isAutorAgencia());
+
+        ArrayList<String> likes = new ArrayList<>(
+                anterior.getUsuariosLike() != null ? anterior.getUsuariosLike() : new ArrayList<>()
+        );
+        ArrayList<String> dislikes = new ArrayList<>(
+                anterior.getUsuariosDislike() != null ? anterior.getUsuariosDislike() : new ArrayList<>()
+        );
+
+        String email = normalizarEmail(sessionManager.getEmailUsuario());
+        if (likeRemovido) {
+            likes.remove(email);
+        } else {
+            dislikes.remove(email);
+        }
 
         atualizado.setUsuariosLike(likes);
         atualizado.setUsuariosDislike(dislikes);
@@ -687,6 +902,10 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
         );
 
         if (ForumReactionStorage.REACAO_LIKE.equals(reacaoAtual)) {
+            if (tentandoCurtir) {
+                return false;
+            }
+
             Toast.makeText(
                     context,
                     tentandoCurtir
@@ -698,6 +917,10 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
         }
 
         if (ForumReactionStorage.REACAO_DISLIKE.equals(reacaoAtual)) {
+            if (!tentandoCurtir) {
+                return false;
+            }
+
             Toast.makeText(
                     context,
                     tentandoCurtir
@@ -709,6 +932,13 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
         }
 
         return false;
+    }
+
+    private String getReacaoApiAtual(PostForum post) {
+        return reactionStorage.getReacaoPost(
+                getUsuarioReacaoKey(),
+                post != null ? post.getId() : ""
+        );
     }
 
     private void aplicarReacaoApiSalvaNoModelo(PostForum post) {

@@ -31,6 +31,7 @@ import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
 import com.example.mapadointercambista.model.pacote.PacoteStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
+import com.example.mapadointercambista.util.AppSettingsUtils;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.ImageUtils;
 import com.example.mapadointercambista.util.TimeUtils;
@@ -87,6 +88,7 @@ public class DetalheDestinoActivity extends AppCompatActivity {
         setContentView(R.layout.activity_detalhe_destino);
 
         aplicarModoImersivo();
+        AppSettingsUtils.aplicarPreferencias(this);
 
         destinoStorage = new DestinoStorage(this);
         sessionManager = new SessionManager(this);
@@ -235,6 +237,7 @@ public class DetalheDestinoActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         aplicarModoImersivo();
+        AppSettingsUtils.aplicarPreferencias(this);
 
         if (destinoAtual != null) {
             Destino atualizado = destinoStorage.buscarDestinoPorId(destinoAtual.getId());

@@ -186,7 +186,7 @@ public class ForumActivity extends AppCompatActivity {
         }
 
         carregandoApi = true;
-        textoResultadosForum.setText("Carregando publicações...");
+        textoResultadosForum.setText(AppSettingsUtils.traduzir(this, "Carregando publicacoes..."));
 
         ApiClient.getApiService(this)
                 .listarForuns()
@@ -207,6 +207,7 @@ public class ForumActivity extends AppCompatActivity {
                         postsOriginais.addAll(postsApi);
 
                         AppNotificationUtils.notificarNovosPosts(ForumActivity.this, postsApi);
+                        AppNotificationUtils.notificarInteracoesPostsSeNecessario(ForumActivity.this, postsApi);
                         aplicarBuscaEOrdenacao();
                     }
 
@@ -238,7 +239,7 @@ public class ForumActivity extends AppCompatActivity {
         carregandoApi = true;
 
         if (textoResultadosForum != null) {
-            textoResultadosForum.setText("Carregando publicações...");
+            textoResultadosForum.setText(AppSettingsUtils.traduzir(this, "Carregando publicacoes..."));
         }
 
         ApiClient.getApiService(this)
@@ -265,6 +266,7 @@ public class ForumActivity extends AppCompatActivity {
                         postsOriginais.addAll(postsMesclados);
 
                         AppNotificationUtils.notificarNovosPosts(ForumActivity.this, postsMesclados);
+                        AppNotificationUtils.notificarInteracoesPostsSeNecessario(ForumActivity.this, postsMesclados);
                         aplicarBuscaEOrdenacao();
                         carregarContadoresRespostasApi(postsMesclados);
                     }
@@ -288,6 +290,7 @@ public class ForumActivity extends AppCompatActivity {
         postsOriginais.clear();
         postsOriginais.addAll(posts);
 
+        AppNotificationUtils.notificarInteracoesPostsSeNecessario(this, posts);
         aplicarBuscaEOrdenacao();
     }
 
@@ -427,6 +430,11 @@ public class ForumActivity extends AppCompatActivity {
                                     ForumActivity.this,
                                     post,
                                     respostasMescladas.size()
+                            );
+                            AppNotificationUtils.notificarInteracoesRespostasSeNecessario(
+                                    ForumActivity.this,
+                                    post,
+                                    respostasMescladas
                             );
                             atualizarRespostasDoPost(post.getId(), respostasMescladas);
                         }
@@ -625,20 +633,25 @@ public class ForumActivity extends AppCompatActivity {
         adapter.notifyDataSetChanged();
 
         int quantidade = filtrados.size();
-        textoResultadosForum.setText(
-                quantidade == 1
-                        ? "1 publicação encontrada"
-                        : quantidade + " publicações encontradas"
-        );
+        textoResultadosForum.setText(AppSettingsUtils.traduzirFormatado(
+                this,
+                quantidade == 1 ? "1 publicacao encontrada" : "%d publicacoes encontradas",
+                quantidade == 1 ? "1 post found" : "%d posts found",
+                quantidade == 1 ? "1 publicacion encontrada" : "%d publicaciones encontradas",
+                quantidade
+        ));
 
         boolean vazio = quantidade == 0;
         containerVazioForum.setVisibility(vazio ? View.VISIBLE : View.GONE);
         listaTodosForuns.setVisibility(vazio ? View.GONE : View.VISIBLE);
 
         if (vazio) {
-            textoVazioForum.setText(busca.isEmpty()
-                    ? "Ainda não existem publicações no fórum."
-                    : "Nenhuma publicação encontrada.");
+            textoVazioForum.setText(AppSettingsUtils.traduzir(
+                    this,
+                    busca.isEmpty()
+                            ? "Ainda nao existem publicacoes no forum."
+                            : "Nenhuma publicacao encontrada."
+            ));
         }
     }
 

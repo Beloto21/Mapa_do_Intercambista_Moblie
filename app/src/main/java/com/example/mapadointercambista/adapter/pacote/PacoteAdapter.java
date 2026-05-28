@@ -26,6 +26,7 @@ import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
 import com.example.mapadointercambista.model.pacote.PacoteStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.util.AnimationUtils;
+import com.example.mapadointercambista.util.AppSettingsUtils;
 import com.example.mapadointercambista.util.PacoteImageUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 
@@ -98,16 +99,33 @@ public class PacoteAdapter extends RecyclerView.Adapter<PacoteAdapter.ViewHolder
     public void onBindViewHolder(@NonNull PacoteAdapter.ViewHolder holder, int position) {
         PacoteIntercambio pacote = lista.get(position);
 
-        holder.textoTituloPacote.setText(textoSeguro(pacote.getTitulo(), "Pacote de intercâmbio"));
+        holder.textoTituloPacote.setText(textoSeguro(
+                pacote.getTitulo(),
+                AppSettingsUtils.traduzir(context, "Pacote de intercambio")
+        ));
         holder.textoSubinfoPacote.setText(montarSubinfo(pacote));
-        holder.textoAgenciaPacote.setText("Por: " + textoSeguro(pacote.getAgenciaNome(), "Agência parceira"));
-        holder.textoDuracaoPacote.setText(textoSeguro(pacote.getDuracao(), "Duração não informada"));
-        holder.textoPrecoPacote.setText(textoSeguro(pacote.getPrecoFormatado(), "Preço sob consulta"));
+        holder.textoAgenciaPacote.setText(AppSettingsUtils.traduzirFormatado(
+                context,
+                "Por: %s",
+                "By: %s",
+                "Por: %s",
+                textoSeguro(pacote.getAgenciaNome(), AppSettingsUtils.traduzir(context, "Agencia parceira"))
+        ));
+        holder.textoDuracaoPacote.setText(textoSeguro(
+                pacote.getDuracao(),
+                AppSettingsUtils.traduzir(context, "Duracao nao informada")
+        ));
+        holder.textoPrecoPacote.setText(textoSeguro(
+                pacote.getPrecoFormatado(),
+                AppSettingsUtils.traduzir(context, "Preco sob consulta")
+        ));
 
         holder.ratingPacote.setRating(Math.max(pacote.getNota(), 0f));
-        holder.textoReviewsPacote.setText(String.format(
-                Locale.getDefault(),
+        holder.textoReviewsPacote.setText(AppSettingsUtils.traduzirFormatado(
+                context,
                 "%.1f (%d avaliações)",
+                "%.1f (%d reviews)",
+                "%.1f (%d evaluaciones)",
                 Math.max(pacote.getNota(), 0f),
                 Math.max(pacote.getAvaliacoes(), 0)
         ));
@@ -154,7 +172,10 @@ public class PacoteAdapter extends RecyclerView.Adapter<PacoteAdapter.ViewHolder
         atualizarIconeFavorito(holder, favorito);
 
         holder.iconeFavoritoPacote.setContentDescription(
-                favorito ? "Remover pacote dos favoritos" : "Adicionar pacote aos favoritos"
+                AppSettingsUtils.traduzir(
+                        context,
+                        favorito ? "Remover pacote dos favoritos" : "Adicionar pacote aos favoritos"
+                )
         );
 
         holder.iconeFavoritoPacote.setOnClickListener(v -> {
@@ -183,7 +204,10 @@ public class PacoteAdapter extends RecyclerView.Adapter<PacoteAdapter.ViewHolder
 
             atualizarIconeFavorito(holder, agoraFavorito);
             holder.iconeFavoritoPacote.setContentDescription(
-                    agoraFavorito ? "Remover pacote dos favoritos" : "Adicionar pacote aos favoritos"
+                    AppSettingsUtils.traduzir(
+                            context,
+                            agoraFavorito ? "Remover pacote dos favoritos" : "Adicionar pacote aos favoritos"
+                    )
             );
             AnimationUtils.playBounce(holder.iconeFavoritoPacote);
         });

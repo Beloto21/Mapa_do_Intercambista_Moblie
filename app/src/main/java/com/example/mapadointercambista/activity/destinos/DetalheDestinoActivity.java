@@ -199,10 +199,10 @@ public class DetalheDestinoActivity extends AppCompatActivity {
 
             if (descricaoExpandida) {
                 descricao.setMaxLines(Integer.MAX_VALUE);
-                textoVerMaisDescricao.setText("Ver menos");
+                textoVerMaisDescricao.setText(AppSettingsUtils.traduzir(this, "Ver menos"));
             } else {
                 descricao.setMaxLines(4);
-                textoVerMaisDescricao.setText("Ver mais");
+                textoVerMaisDescricao.setText(AppSettingsUtils.traduzir(this, "Ver mais"));
             }
         });
 
@@ -311,7 +311,10 @@ public class DetalheDestinoActivity extends AppCompatActivity {
             if (descricao.getLineCount() > 4) {
                 descricao.setMaxLines(descricaoExpandida ? Integer.MAX_VALUE : 4);
                 textoVerMaisDescricao.setVisibility(View.VISIBLE);
-                textoVerMaisDescricao.setText(descricaoExpandida ? "Ver menos" : "Ver mais");
+                textoVerMaisDescricao.setText(AppSettingsUtils.traduzir(
+                        this,
+                        descricaoExpandida ? "Ver menos" : "Ver mais"
+                ));
             } else {
                 textoVerMaisDescricao.setVisibility(View.GONE);
             }

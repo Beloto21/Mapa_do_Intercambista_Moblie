@@ -7,6 +7,7 @@ import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.mapadointercambista.R;
+import com.example.mapadointercambista.util.AppSettingsUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 
 public class TermosUsoActivity extends AppCompatActivity {
@@ -18,6 +19,7 @@ public class TermosUsoActivity extends AppCompatActivity {
         setContentView(R.layout.activity_termos_uso);
 
         aplicarModoImersivo();
+        AppSettingsUtils.aplicarPreferencias(this);
 
         findViewById(R.id.botaoVoltarTermosUso).setOnClickListener(v -> {
             finish();
@@ -29,6 +31,7 @@ public class TermosUsoActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         aplicarModoImersivo();
+        AppSettingsUtils.aplicarPreferencias(this);
     }
 
     @Override

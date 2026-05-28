@@ -22,6 +22,7 @@ import com.example.mapadointercambista.model.destino.Destino;
 import com.example.mapadointercambista.model.destino.FavoritosStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.util.AnimationUtils;
+import com.example.mapadointercambista.util.AppSettingsUtils;
 import com.example.mapadointercambista.util.ImageUtils;
 
 import java.util.List;
@@ -85,9 +86,11 @@ public class DestinoAdapter extends RecyclerView.Adapter<DestinoAdapter.ViewHold
         holder.nome.setText(destino.getNome());
         holder.subinfo.setText(montarSubinfo(destino));
         holder.rating.setRating(destino.getNota());
-        holder.reviews.setText(String.format(
-                Locale.getDefault(),
+        holder.reviews.setText(AppSettingsUtils.traduzirFormatado(
+                context,
                 "%.1f (%d avaliações)",
+                "%.1f (%d reviews)",
+                "%.1f (%d evaluaciones)",
                 destino.getNota(),
                 destino.getAvaliacoes()
         ));
@@ -116,7 +119,10 @@ public class DestinoAdapter extends RecyclerView.Adapter<DestinoAdapter.ViewHold
         atualizarIconeFavorito(holder, favorito);
 
         holder.iconeFavorito.setContentDescription(
-                favorito ? "Remover dos favoritos" : "Adicionar aos favoritos"
+                AppSettingsUtils.traduzir(
+                        context,
+                        favorito ? "Remover dos favoritos" : "Adicionar aos favoritos"
+                )
         );
 
         holder.iconeFavorito.setOnClickListener(v -> {
@@ -133,7 +139,10 @@ public class DestinoAdapter extends RecyclerView.Adapter<DestinoAdapter.ViewHold
 
             atualizarIconeFavorito(holder, agoraFavorito);
             holder.iconeFavorito.setContentDescription(
-                    agoraFavorito ? "Remover dos favoritos" : "Adicionar aos favoritos"
+                    AppSettingsUtils.traduzir(
+                            context,
+                            agoraFavorito ? "Remover dos favoritos" : "Adicionar aos favoritos"
+                    )
             );
             AnimationUtils.playBounce(holder.iconeFavorito);
         });
@@ -169,7 +178,7 @@ public class DestinoAdapter extends RecyclerView.Adapter<DestinoAdapter.ViewHold
             return idioma;
         }
 
-        return "Destino internacional";
+        return AppSettingsUtils.traduzir(context, "Destino internacional");
     }
 
     private String safe(String valor) {

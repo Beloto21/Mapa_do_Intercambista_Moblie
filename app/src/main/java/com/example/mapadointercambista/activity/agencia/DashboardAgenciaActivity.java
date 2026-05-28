@@ -17,6 +17,7 @@ import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.util.AnimationUtils;
+import com.example.mapadointercambista.util.AppNotificationUtils;
 import com.example.mapadointercambista.util.DashboardChartUtils;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.PacoteApiMapper;
@@ -91,6 +92,7 @@ public class DashboardAgenciaActivity extends AppCompatActivity {
         aplicarModoImersivo();
 
         if (sessionManager != null && sessionManager.estaLogado() && sessionManager.isContaAgencia()) {
+            AppNotificationUtils.notificarInteressesPacotesDaAgencia(this);
             carregarMetricas();
         }
     }

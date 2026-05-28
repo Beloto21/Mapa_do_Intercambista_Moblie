@@ -133,8 +133,17 @@ public class PacotesActivity extends AppCompatActivity {
         filtroDestinoIdSelecionado = destinoId.trim();
 
         if (destinoNome != null && !destinoNome.trim().isEmpty()) {
-            textoTituloTelaPacotes.setText("Pacotes para " + destinoNome.trim());
-            textoDescricaoTelaPacotes.setText("Veja oportunidades relacionadas a este destino");
+            textoTituloTelaPacotes.setText(AppSettingsUtils.traduzirFormatado(
+                    this,
+                    "Pacotes para %s",
+                    "Packages for %s",
+                    "Paquetes para %s",
+                    destinoNome.trim()
+            ));
+            textoDescricaoTelaPacotes.setText(AppSettingsUtils.traduzir(
+                    this,
+                    "Veja oportunidades relacionadas a este destino"
+            ));
         }
     }
 
@@ -371,7 +380,7 @@ public class PacotesActivity extends AppCompatActivity {
         }
 
         if (loading && textoResultadosPacotes != null) {
-            textoResultadosPacotes.setText("Carregando pacotes...");
+            textoResultadosPacotes.setText(AppSettingsUtils.traduzir(this, "Carregando pacotes..."));
         }
     }
 
@@ -475,9 +484,13 @@ public class PacotesActivity extends AppCompatActivity {
 
     private void atualizarResultados() {
         int quantidade = pacotesExibidos.size();
-        textoResultadosPacotes.setText(
-                quantidade == 1 ? "1 pacote encontrado" : quantidade + " pacotes encontrados"
-        );
+        textoResultadosPacotes.setText(AppSettingsUtils.traduzirFormatado(
+                this,
+                quantidade == 1 ? "1 pacote encontrado" : "%d pacotes encontrados",
+                quantidade == 1 ? "1 package found" : "%d packages found",
+                quantidade == 1 ? "1 paquete encontrado" : "%d paquetes encontrados",
+                quantidade
+        ));
     }
 
     private void atualizarEstadoVazio() {
@@ -490,10 +503,11 @@ public class PacotesActivity extends AppCompatActivity {
             return;
         }
 
-        textoTituloVazioPacotes.setText("Nenhum pacote encontrado");
-        textoDescricaoVazioPacotes.setText(
-                "Tente ajustar os filtros ou buscar por outro país, idioma, cidade ou agência"
-        );
+        textoTituloVazioPacotes.setText(AppSettingsUtils.traduzir(this, "Nenhum pacote encontrado"));
+        textoDescricaoVazioPacotes.setText(AppSettingsUtils.traduzir(
+                this,
+                "Tente ajustar os filtros ou buscar por outro pais, idioma, cidade ou agencia"
+        ));
     }
 
     private void abrirBottomSheetFiltros() {

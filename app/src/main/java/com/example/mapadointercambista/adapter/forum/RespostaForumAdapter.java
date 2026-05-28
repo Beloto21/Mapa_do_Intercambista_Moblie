@@ -31,11 +31,13 @@ import com.example.mapadointercambista.model.forum.RespostaForum;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.util.AnimationUtils;
+import com.example.mapadointercambista.util.AppSettingsUtils;
 import com.example.mapadointercambista.util.AvatarUtils;
 import com.example.mapadointercambista.util.ForumApiMapper;
 import com.example.mapadointercambista.util.ForumLimits;
 import com.example.mapadointercambista.util.ForumReactionStorage;
 import com.example.mapadointercambista.util.InputSecurityUtils;
+import com.example.mapadointercambista.util.InteractionRateLimiter;
 import com.example.mapadointercambista.util.PerfilPublicoNavigator;
 import com.example.mapadointercambista.util.TimeUtils;
 import com.google.android.material.imageview.ShapeableImageView;
@@ -195,7 +197,7 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
         holder.nomeUsuario.setClickable(true);
         holder.textoUsernameResposta.setClickable(true);
 
-        holder.nomeUsuario.setText(textoSeguro(resposta.getAutorNome(), "Usuário"));
+        holder.nomeUsuario.setText(textoSeguro(resposta.getAutorNome(), AppSettingsUtils.traduzir(context, "Usuario")));
         aplicarUsernameAutor(holder.textoUsernameResposta, resposta);
         holder.tempo.setText(resposta.getTempoPostagem());
         holder.mensagem.setText(textoSeguro(resposta.getMensagem(), ""));
@@ -235,6 +237,10 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
             }
 
             if (!v.isEnabled()) return;
+            if (!reacaoPermitida("forum_resposta", resposta.getId())) {
+                return;
+            }
+
             v.setEnabled(false);
 
             AnimationUtils.playBounce(holder.botaoLike);
@@ -260,6 +266,10 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
             }
 
             if (!v.isEnabled()) return;
+            if (!reacaoPermitida("forum_resposta", resposta.getId())) {
+                return;
+            }
+
             v.setEnabled(false);
 
             AnimationUtils.playBounce(holder.botaoDislike);
@@ -289,17 +299,21 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
             boolean filhasVisiveis = temFilhasVisiveis(position, resposta.getNivel());
 
             if (filhasVisiveis) {
-                holder.textoToggleRespostas.setText(
-                        totalFilhasDiretas == 1
-                                ? "Ocultar 1 resposta"
-                                : "Ocultar " + totalFilhasDiretas + " respostas"
-                );
+                holder.textoToggleRespostas.setText(AppSettingsUtils.traduzirFormatado(
+                        context,
+                        totalFilhasDiretas == 1 ? "Ocultar 1 resposta" : "Ocultar %d respostas",
+                        totalFilhasDiretas == 1 ? "Hide 1 reply" : "Hide %d replies",
+                        totalFilhasDiretas == 1 ? "Ocultar 1 respuesta" : "Ocultar %d respuestas",
+                        totalFilhasDiretas
+                ));
             } else {
-                holder.textoToggleRespostas.setText(
-                        totalFilhasDiretas == 1
-                                ? "Ver 1 resposta"
-                                : "Ver " + totalFilhasDiretas + " respostas"
-                );
+                holder.textoToggleRespostas.setText(AppSettingsUtils.traduzirFormatado(
+                        context,
+                        totalFilhasDiretas == 1 ? "Ver 1 resposta" : "Ver %d respostas",
+                        totalFilhasDiretas == 1 ? "See 1 reply" : "See %d replies",
+                        totalFilhasDiretas == 1 ? "Ver 1 respuesta" : "Ver %d respuestas",
+                        totalFilhasDiretas
+                ));
             }
 
             holder.textoToggleRespostas.setOnClickListener(v -> {
@@ -699,7 +713,7 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
                 | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        input.setHint("Digite sua resposta");
+        input.setHint(AppSettingsUtils.traduzir(context, "Digite sua resposta"));
         input.setMinLines(3);
         input.setPadding(dpToPxInt(16), dpToPxInt(14), dpToPxInt(16), dpToPxInt(14));
         input.setFilters(new InputFilter[]{
@@ -707,10 +721,10 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
         });
 
         new AlertDialog.Builder(context)
-                .setTitle("Responder comentário")
+                .setTitle(AppSettingsUtils.traduzir(context, "Responder comentario"))
                 .setView(input)
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Responder", (dialog, which) -> {
+                .setNegativeButton(AppSettingsUtils.traduzir(context, "Cancelar"), null)
+                .setPositiveButton(AppSettingsUtils.traduzir(context, "Responder"), (dialog, which) -> {
                     String texto = InputSecurityUtils.sanitizeUserText(
                             input.getText().toString()
                     );
@@ -1030,6 +1044,16 @@ public class RespostaForumAdapter extends RecyclerView.Adapter<RespostaForumAdap
             return true;
         }
 
+        return false;
+    }
+
+    private boolean reacaoPermitida(String tipo, String idObjeto) {
+        String chave = tipo + ":" + getUsuarioReacaoKey() + ":" + textoSeguro(idObjeto, "");
+        if (InteractionRateLimiter.podeExecutar(chave)) {
+            return true;
+        }
+
+        Toast.makeText(context, "Aguarde um instante antes de reagir novamente.", Toast.LENGTH_SHORT).show();
         return false;
     }
 

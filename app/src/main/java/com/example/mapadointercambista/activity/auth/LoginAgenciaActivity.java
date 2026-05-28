@@ -2,12 +2,15 @@ package com.example.mapadointercambista.activity.auth;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
@@ -25,6 +28,7 @@ import com.example.mapadointercambista.network.ApiService;
 import com.example.mapadointercambista.util.EmailUtils;
 import com.example.mapadointercambista.util.FiltroSenha;
 import com.example.mapadointercambista.util.KeyboardUtils;
+import com.example.mapadointercambista.util.LoginAttemptLimiter;
 import com.example.mapadointercambista.util.SenhaUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.button.MaterialButton;
@@ -42,7 +46,9 @@ public class LoginAgenciaActivity extends AppCompatActivity {
     private ImageView iconeOlho;
     private MaterialButton botaoEntrar;
     private ScrollView scrollLogin;
+    private TextView textoAvisoTentativasLoginAgencia;
     private boolean senhaVisivel = false;
+    private boolean carregandoLogin = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -56,6 +62,7 @@ public class LoginAgenciaActivity extends AppCompatActivity {
         inputSenha = findViewById(R.id.inputSenhaLoginAgencia);
         iconeOlho = findViewById(R.id.iconeOlhoSenhaLoginAgencia);
         botaoEntrar = findViewById(R.id.botaoEntrarLoginAgencia);
+        textoAvisoTentativasLoginAgencia = findViewById(R.id.textoAvisoTentativasLoginAgencia);
         scrollLogin = findViewById(R.id.scrollLoginAgencia);
 
         KeyboardUtils.aplicarAjusteTeclado(
@@ -70,6 +77,7 @@ public class LoginAgenciaActivity extends AppCompatActivity {
         });
 
         iconeOlho.setOnClickListener(v -> alternarVisibilidadeSenha());
+        configurarMonitoramentoTentativas();
 
         findViewById(R.id.botaoVoltarLoginAgencia).setOnClickListener(v -> {
             finish();
@@ -88,6 +96,7 @@ public class LoginAgenciaActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         aplicarModoImersivo();
+        atualizarEstadoTentativasLogin();
     }
 
     private void validarELogar() {
@@ -118,6 +127,10 @@ public class LoginAgenciaActivity extends AppCompatActivity {
             return;
         }
 
+        if (loginEstaTemporariamenteBloqueado(email)) {
+            return;
+        }
+
         tentarLoginApiAgencia(email, senha);
     }
 
@@ -140,6 +153,7 @@ public class LoginAgenciaActivity extends AppCompatActivity {
 
                     String token = response.body().getToken().trim();
 
+                    LoginAttemptLimiter.limpar(LoginAgenciaActivity.this, email);
                     sessionManager.salvarLoginApiAgencia(email, token, DURACAO_TOKEN_API_MILLIS);
                     inputSenha.setText("");
 
@@ -148,7 +162,9 @@ public class LoginAgenciaActivity extends AppCompatActivity {
                 }
 
                 inputSenha.setText("");
-                Toast.makeText(LoginAgenciaActivity.this, "E-mail ou senha inválidos.", Toast.LENGTH_LONG).show();
+                LoginAttemptLimiter.Estado estado = LoginAttemptLimiter.registrarFalha(LoginAgenciaActivity.this, email);
+                mostrarFalhaAutenticacao(estado);
+                atualizarEstadoTentativasLogin();
             }
 
             @Override
@@ -262,11 +278,104 @@ public class LoginAgenciaActivity extends AppCompatActivity {
     private void setLoading(boolean loading) {
         if (isFinishing() || isDestroyed()) return;
 
+        carregandoLogin = loading;
         botaoEntrar.setEnabled(!loading);
         botaoEntrar.setText(loading ? "Entrando..." : "Entrar");
         inputEmail.setEnabled(!loading);
         inputSenha.setEnabled(!loading);
         iconeOlho.setEnabled(!loading);
+
+        if (!loading) {
+            atualizarEstadoTentativasLogin();
+        }
+    }
+
+    private void configurarMonitoramentoTentativas() {
+        inputEmail.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                atualizarEstadoTentativasLogin();
+            }
+        });
+
+        atualizarEstadoTentativasLogin();
+    }
+
+    private boolean loginEstaTemporariamenteBloqueado(String email) {
+        LoginAttemptLimiter.Estado estado = LoginAttemptLimiter.verificar(this, email);
+        if (!estado.isBloqueado()) {
+            return false;
+        }
+
+        String tempo = LoginAttemptLimiter.formatarTempo(estado.getTempoRestanteMillis());
+        String mensagem = "Muitas tentativas para este e-mail. Aguarde " + tempo + " antes de tentar novamente.";
+        textoAvisoTentativasLoginAgencia.setText(mensagem);
+        textoAvisoTentativasLoginAgencia.setVisibility(View.VISIBLE);
+        Toast.makeText(this, mensagem, Toast.LENGTH_LONG).show();
+        inputSenha.setText("");
+        return true;
+    }
+
+    private void atualizarEstadoTentativasLogin() {
+        if (carregandoLogin || textoAvisoTentativasLoginAgencia == null) {
+            return;
+        }
+
+        String email = inputEmail.getText() != null
+                ? inputEmail.getText().toString().trim()
+                : "";
+
+        if (!EmailUtils.emailValido(email)) {
+            textoAvisoTentativasLoginAgencia.setVisibility(View.GONE);
+            botaoEntrar.setEnabled(true);
+            inputSenha.setEnabled(true);
+            iconeOlho.setEnabled(true);
+            return;
+        }
+
+        LoginAttemptLimiter.Estado estado = LoginAttemptLimiter.verificar(this, email);
+        if (estado.isBloqueado()) {
+            String tempo = LoginAttemptLimiter.formatarTempo(estado.getTempoRestanteMillis());
+            textoAvisoTentativasLoginAgencia.setText(
+                    "Login pausado para este e-mail por seguranca. Tente novamente em " + tempo + "."
+            );
+            textoAvisoTentativasLoginAgencia.setVisibility(View.VISIBLE);
+            botaoEntrar.setEnabled(false);
+            inputSenha.setEnabled(false);
+            iconeOlho.setEnabled(false);
+            return;
+        }
+
+        textoAvisoTentativasLoginAgencia.setVisibility(View.GONE);
+        botaoEntrar.setEnabled(true);
+        inputSenha.setEnabled(true);
+        iconeOlho.setEnabled(true);
+    }
+
+    private void mostrarFalhaAutenticacao(LoginAttemptLimiter.Estado estado) {
+        if (estado != null && estado.isBloqueado()) {
+            String tempo = LoginAttemptLimiter.formatarTempo(estado.getTempoRestanteMillis());
+            Toast.makeText(
+                    this,
+                    "Muitas tentativas. Login pausado por " + tempo + ".",
+                    Toast.LENGTH_LONG
+            ).show();
+            return;
+        }
+
+        int restantes = estado != null ? estado.getTentativasRestantes() : 0;
+        String mensagem = restantes <= 1
+                ? "E-mail ou senha invalidos. Resta 1 tentativa antes da pausa de seguranca."
+                : "E-mail ou senha invalidos. Restam " + restantes + " tentativas antes da pausa de seguranca.";
+        Toast.makeText(this, mensagem, Toast.LENGTH_LONG).show();
     }
 
     private String normalizarUsername(String valor) {

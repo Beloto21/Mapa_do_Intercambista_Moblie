@@ -22,6 +22,7 @@ import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.util.AnimationUtils;
+import com.example.mapadointercambista.util.AppNotificationUtils;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.PacoteApiMapper;
 import com.example.mapadointercambista.util.PacoteImageUtils;
@@ -92,6 +93,7 @@ public class HomeAgenciaActivity extends AppCompatActivity {
             return;
         }
 
+        AppNotificationUtils.notificarInteressesPacotesDaAgencia(this);
         carregarDadosDaAgencia();
     }
 

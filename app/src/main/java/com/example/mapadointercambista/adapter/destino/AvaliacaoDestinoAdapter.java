@@ -26,6 +26,7 @@ import com.example.mapadointercambista.model.destino.Destino;
 import com.example.mapadointercambista.model.destino.DestinoStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.util.AvatarImageUtils;
+import com.example.mapadointercambista.util.InteractionRateLimiter;
 import com.example.mapadointercambista.util.PerfilPublicoNavigator;
 import com.google.android.material.imageview.ShapeableImageView;
 
@@ -146,6 +147,10 @@ public class AvaliacaoDestinoAdapter extends RecyclerView.Adapter<AvaliacaoDesti
                 return;
             }
 
+            if (!reacaoPermitida(avaliacao.getId())) {
+                return;
+            }
+
             animarClique(holder.botaoLike);
 
             boolean sucesso = destinoStorage.toggleLikeAvaliacao(
@@ -168,6 +173,10 @@ public class AvaliacaoDestinoAdapter extends RecyclerView.Adapter<AvaliacaoDesti
         holder.botaoDislike.setOnClickListener(v -> {
             if (!sessionManager.estaLogado()) {
                 Toast.makeText(context, "Você não entrou em sua conta", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            if (!reacaoPermitida(avaliacao.getId())) {
                 return;
             }
 
@@ -204,6 +213,26 @@ public class AvaliacaoDestinoAdapter extends RecyclerView.Adapter<AvaliacaoDesti
         }
 
         return null;
+    }
+
+    private boolean reacaoPermitida(String avaliacaoId) {
+        String chave = "avaliacao_destino:"
+                + normalizarEmail(sessionManager.getEmailUsuario())
+                + ":"
+                + destinoId
+                + ":"
+                + (avaliacaoId != null ? avaliacaoId : "");
+
+        if (InteractionRateLimiter.podeExecutar(chave)) {
+            return true;
+        }
+
+        Toast.makeText(context, "Aguarde um instante antes de reagir novamente.", Toast.LENGTH_SHORT).show();
+        return false;
+    }
+
+    private String normalizarEmail(String email) {
+        return email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private void abrirMenuAvaliacao(View anchor, AvaliacaoDestino avaliacao) {

@@ -192,7 +192,10 @@ public class ConfiguracoesActivity extends AppCompatActivity {
                     prefs.edit().putString(KEY_NOTIFICACOES, valor).apply();
                     if (!"nenhuma".equals(valor)) {
                         AppNotificationUtils.garantirPermissaoNotificacoes(this);
+                    } else {
+                        AppNotificationUtils.cancelarNotificacoes(this);
                     }
+                    AppSettingsUtils.aplicarPreferencias(this);
                     atualizarResumoConfiguracoes();
                     Toast.makeText(this, getString(R.string.settings_notifications_saved), Toast.LENGTH_SHORT).show();
                 }
@@ -250,7 +253,7 @@ public class ConfiguracoesActivity extends AppCompatActivity {
                 prefs.getString(KEY_ACESSIBILIDADE, "padrao"),
                 valor -> {
                     prefs.edit().putString(KEY_ACESSIBILIDADE, valor).apply();
-                    AppSettingsUtils.aplicarAcessibilidade(this);
+                    AppSettingsUtils.aplicarPreferencias(this);
                     atualizarResumoConfiguracoes();
                     Toast.makeText(this, getString(R.string.settings_accessibility_saved), Toast.LENGTH_SHORT).show();
                 }

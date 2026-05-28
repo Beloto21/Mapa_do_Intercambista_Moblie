@@ -31,10 +31,12 @@ import com.example.mapadointercambista.model.forum.ForumStorage;
 import com.example.mapadointercambista.model.forum.PostForum;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.util.AnimationUtils;
+import com.example.mapadointercambista.util.AppSettingsUtils;
 import com.example.mapadointercambista.util.AvatarImageUtils;
 import com.example.mapadointercambista.util.ForumApiMapper;
 import com.example.mapadointercambista.util.ForumReactionStorage;
 import com.example.mapadointercambista.util.InputSecurityUtils;
+import com.example.mapadointercambista.util.InteractionRateLimiter;
 import com.example.mapadointercambista.util.PerfilPublicoNavigator;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.example.mapadointercambista.network.ApiClient;
@@ -136,14 +138,20 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
         PostForum post = lista.get(position);
         aplicarReacaoApiSalvaNoModelo(post);
 
-        holder.usuario.setText(textoSeguro(post.getAutorNome(), "Usuário"));
+        holder.usuario.setText(textoSeguro(post.getAutorNome(), AppSettingsUtils.traduzir(context, "Usuario")));
         aplicarUsernameAutor(holder.textoUsernamePost, post);
-        holder.textoTituloPost.setText(textoSeguro(post.getTitulo(), "Sem título"));
+        holder.textoTituloPost.setText(textoSeguro(post.getTitulo(), AppSettingsUtils.traduzir(context, "Sem titulo")));
         holder.mensagem.setText(textoSeguro(post.getMensagem(), ""));
         holder.textoTempoPostagem.setText("· " + post.getTempoPostagem());
         holder.textoLikes.setText(String.valueOf(post.getLikes()));
         holder.textoDislikes.setText(String.valueOf(post.getDislikes()));
-        holder.textoRespostas.setText(post.getQuantidadeRespostas() + " respostas");
+        holder.textoRespostas.setText(AppSettingsUtils.traduzirFormatado(
+                context,
+                "%d respostas",
+                "%d replies",
+                "%d respuestas",
+                post.getQuantidadeRespostas()
+        ));
 
         aplicarAvatar(holder.fotoPerfil, post.getAutorFotoUri(), post.getAutorNome());
         View.OnClickListener abrirPerfil = v -> PerfilPublicoNavigator.abrirPerfilIntercambista(
@@ -194,6 +202,10 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
             }
 
             if (!v.isEnabled()) return;
+            if (!reacaoPermitida("forum_post", post.getId())) {
+                return;
+            }
+
             v.setEnabled(false);
 
             AnimationUtils.playBounce(holder.botaoLikeContainer);
@@ -219,6 +231,10 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
             }
 
             if (!v.isEnabled()) return;
+            if (!reacaoPermitida("forum_post", post.getId())) {
+                return;
+            }
+
             v.setEnabled(false);
 
             AnimationUtils.playBounce(holder.botaoDislikeContainer);
@@ -931,6 +947,16 @@ public class PostForumAdapter extends RecyclerView.Adapter<PostForumAdapter.View
             return true;
         }
 
+        return false;
+    }
+
+    private boolean reacaoPermitida(String tipo, String idObjeto) {
+        String chave = tipo + ":" + getUsuarioReacaoKey() + ":" + textoSeguro(idObjeto, "");
+        if (InteractionRateLimiter.podeExecutar(chave)) {
+            return true;
+        }
+
+        Toast.makeText(context, "Aguarde um instante antes de reagir novamente.", Toast.LENGTH_SHORT).show();
         return false;
     }
 

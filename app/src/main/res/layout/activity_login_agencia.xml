@@ -153,6 +153,21 @@
                         app:tint="@color/text_secondary" />
                 </LinearLayout>
 
+                <TextView
+                    android:id="@+id/textoAvisoTentativasLoginAgencia"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_login_security_notice"
+                    android:lineSpacingExtra="2dp"
+                    android:paddingStart="14dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="10dp"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/botaoEntrarLoginAgencia"
                     android:layout_width="match_parent"

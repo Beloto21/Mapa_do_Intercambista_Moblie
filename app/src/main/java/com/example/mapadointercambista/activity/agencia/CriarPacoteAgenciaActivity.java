@@ -3,6 +3,8 @@ package com.example.mapadointercambista.activity.agencia;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -37,6 +39,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.util.Locale;
 
 import okhttp3.MediaType;
 import okhttp3.MultipartBody;
@@ -74,6 +78,7 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
     private String imagemPacoteUri = "";
     private ActivityResultLauncher<Intent> launcherImagemPacote;
     private boolean salvandoPacote = false;
+    private boolean aplicandoMascaraPreco = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -91,6 +96,7 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
         aplicarModoImersivo();
         configurarLauncherImagemPacote();
         inicializarViews();
+        configurarMascaraPreco();
 
         KeyboardUtils.aplicarAjusteTeclado(
                 this,
@@ -156,6 +162,38 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
 
         botaoSalvarPacote = findViewById(R.id.botaoSalvarPacote);
         botaoVoltarCriarPacote = findViewById(R.id.botaoVoltarCriarPacote);
+    }
+
+    private void configurarMascaraPreco() {
+        inputPrecoPacote.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (aplicandoMascaraPreco) {
+                    return;
+                }
+
+                String digitos = s != null ? s.toString().replaceAll("\\D", "") : "";
+                if (digitos.isEmpty()) {
+                    return;
+                }
+
+                BigDecimal centavos = new BigDecimal(digitos).divide(new BigDecimal("100"));
+                String formatado = formatarMoedaReal(centavos);
+
+                aplicandoMascaraPreco = true;
+                inputPrecoPacote.setText(formatado);
+                inputPrecoPacote.setSelection(inputPrecoPacote.getText().length());
+                aplicandoMascaraPreco = false;
+            }
+        });
     }
 
     private void configurarLauncherImagemPacote() {
@@ -771,13 +809,18 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
     }
 
     private String formatarPreco(String preco) {
-        String valor = preco.trim();
+        BigDecimal valor = extrairPrecoBigDecimal(preco);
 
-        if (valor.toLowerCase(java.util.Locale.ROOT).startsWith("r$")) {
-            return valor;
+        if (valor == null || valor.compareTo(BigDecimal.ZERO) <= 0) {
+            return "Preco sob consulta";
         }
 
-        return "R$ " + valor;
+        return formatarMoedaReal(valor);
+    }
+
+    private String formatarMoedaReal(BigDecimal valor) {
+        NumberFormat formatador = NumberFormat.getCurrencyInstance(new Locale("pt", "BR"));
+        return formatador.format(valor);
     }
 
     private void setLoading(boolean loading) {

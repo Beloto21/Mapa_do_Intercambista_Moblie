@@ -25,6 +25,7 @@ import com.example.mapadointercambista.adapter.pacote.AvaliacaoPacoteAdapter;
 import com.example.mapadointercambista.dto.response.DestinoResponseDto;
 import com.example.mapadointercambista.model.pacote.AvaliacaoPacote;
 import com.example.mapadointercambista.model.pacote.PacoteFavoritosStorage;
+import com.example.mapadointercambista.model.pacote.PacoteInteresseStorage;
 import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
 import com.example.mapadointercambista.model.pacote.PacoteStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
@@ -56,6 +57,7 @@ public class DetalhePacoteActivity extends AppCompatActivity {
     private SessionManager sessionManager;
     private PacoteStorage pacoteStorage;
     private PacoteFavoritosStorage pacoteFavoritosStorage;
+    private PacoteInteresseStorage pacoteInteresseStorage;
 
     private ImageView imagemPacoteDetalhe;
     private ImageView botaoVoltarDetalhePacote;
@@ -106,6 +108,7 @@ public class DetalhePacoteActivity extends AppCompatActivity {
         sessionManager = new SessionManager(this);
         pacoteStorage = new PacoteStorage(this);
         pacoteFavoritosStorage = new PacoteFavoritosStorage(this);
+        pacoteInteresseStorage = new PacoteInteresseStorage(this);
 
         pacoteAtual = (PacoteIntercambio) getIntent().getSerializableExtra("pacote");
 
@@ -394,10 +397,22 @@ public class DetalhePacoteActivity extends AppCompatActivity {
 
         PacoteImageUtils.carregarImagemPacote(this, imagemPacoteDetalhe, pacoteAtual);
 
-        textoTituloPacoteDetalhe.setText(textoSeguro(pacoteAtual.getTitulo(), "Pacote de intercâmbio"));
+        textoTituloPacoteDetalhe.setText(textoSeguro(
+                pacoteAtual.getTitulo(),
+                AppSettingsUtils.traduzir(this, "Pacote de intercambio")
+        ));
         textoLocalPacoteDetalhe.setText(montarLocalPacote());
-        textoAgenciaPacoteDetalhe.setText("Agência: " + textoSeguro(pacoteAtual.getAgenciaNome(), "Agência parceira"));
-        textoPrecoPacoteDetalhe.setText(textoSeguro(pacoteAtual.getPrecoFormatado(), "Preço sob consulta"));
+        textoAgenciaPacoteDetalhe.setText(AppSettingsUtils.traduzirFormatado(
+                this,
+                "Agencia: %s",
+                "Agency: %s",
+                "Agencia: %s",
+                textoSeguro(pacoteAtual.getAgenciaNome(), AppSettingsUtils.traduzir(this, "Agencia parceira"))
+        ));
+        textoPrecoPacoteDetalhe.setText(textoSeguro(
+                pacoteAtual.getPrecoFormatado(),
+                AppSettingsUtils.traduzir(this, "Preco sob consulta")
+        ));
 
         textoDuracaoPacoteDetalhe.setText(textoSeguro(pacoteAtual.getDuracao(), "Consulte"));
         textoIdiomaPacoteDetalhe.setText(textoSeguro(pacoteAtual.getIdioma(), "Consulte"));
@@ -423,7 +438,10 @@ public class DetalhePacoteActivity extends AppCompatActivity {
                 pacoteAtual.getAvaliacoes()
         ));
 
-        textoStatusPacoteDetalhe.setText(pacoteAtual.isAtivo() ? "Ativo" : "Indisponível");
+        textoStatusPacoteDetalhe.setText(AppSettingsUtils.traduzir(
+                this,
+                pacoteAtual.isAtivo() ? "Ativo" : "Indisponivel"
+        ));
 
         configurarVisibilidadeAcoesPorPerfil();
         atualizarBotaoFavoritoPacote();
@@ -502,7 +520,7 @@ public class DetalhePacoteActivity extends AppCompatActivity {
 
         if (agenciaDona) {
             botaoTenhoInteressePacote.setEnabled(false);
-            botaoTenhoInteressePacote.setText("Seu pacote");
+            botaoTenhoInteressePacote.setText(AppSettingsUtils.traduzir(this, "Seu pacote"));
             botaoFavoritarPacote.setVisibility(View.GONE);
 
             botaoAvaliarPacote.setVisibility(View.GONE);
@@ -512,7 +530,7 @@ public class DetalhePacoteActivity extends AppCompatActivity {
 
         if (agenciaLogada) {
             botaoTenhoInteressePacote.setEnabled(false);
-            botaoTenhoInteressePacote.setText("Disponível para intercambistas");
+            botaoTenhoInteressePacote.setText(AppSettingsUtils.traduzir(this, "Disponivel para intercambistas"));
             botaoFavoritarPacote.setVisibility(View.GONE);
             botaoAvaliarPacote.setVisibility(View.GONE);
             return;
@@ -523,12 +541,12 @@ public class DetalhePacoteActivity extends AppCompatActivity {
 
         if (!pacoteAtivo) {
             botaoTenhoInteressePacote.setEnabled(false);
-            botaoTenhoInteressePacote.setText("Pacote indisponível");
+            botaoTenhoInteressePacote.setText(AppSettingsUtils.traduzir(this, "Pacote indisponivel"));
             return;
         }
 
         botaoTenhoInteressePacote.setEnabled(true);
-        botaoTenhoInteressePacote.setText("Tenho interesse");
+        botaoTenhoInteressePacote.setText(AppSettingsUtils.traduzir(this, "Tenho interesse"));
     }
 
     private void configurarAcoes() {
@@ -556,7 +574,11 @@ public class DetalhePacoteActivity extends AppCompatActivity {
                 return;
             }
 
-            Toast.makeText(this, "Interesse registrado! Em breve a agência poderá responder você.", Toast.LENGTH_LONG).show();
+            boolean interesseRegistrado = pacoteInteresseStorage.registrarInteresse(pacoteAtual, sessionManager);
+            String mensagem = interesseRegistrado
+                    ? "Interesse registrado! A agencia sera notificada."
+                    : "Voce ja demonstrou interesse neste pacote.";
+            Toast.makeText(this, mensagem, Toast.LENGTH_LONG).show();
         });
 
         botaoFavoritarPacote.setOnClickListener(v -> {
@@ -838,7 +860,10 @@ public class DetalhePacoteActivity extends AppCompatActivity {
                 && !sessionManager.isContaAgencia()
                 && pacoteFavoritosStorage.isFavorito(sessionManager.getEmailUsuario(), pacoteAtual.getId());
 
-        botaoFavoritarPacote.setText(favorito ? "Pacote salvo" : "Salvar pacote");
+        botaoFavoritarPacote.setText(AppSettingsUtils.traduzir(
+                this,
+                favorito ? "Pacote salvo" : "Salvar pacote"
+        ));
         botaoFavoritarPacote.setIconTint(ContextCompat.getColorStateList(
                 this,
                 favorito ? R.color.favorite_active : R.color.brand_blue

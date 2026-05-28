@@ -399,6 +399,7 @@ public class MainActivity extends AppCompatActivity {
 
                         forumStorage.salvarPosts(postsMesclados);
                         AppNotificationUtils.notificarNovosPosts(MainActivity.this, postsMesclados);
+                        AppNotificationUtils.notificarInteracoesPostsSeNecessario(MainActivity.this, postsMesclados);
 
                         todosPostsHome.clear();
                         int limite = Math.min(postsMesclados.size(), LIMITE_POSTS_HOME);
@@ -702,10 +703,11 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        textoTituloVazioHome.setText("Nenhum resultado encontrado");
-        textoDescricaoVazioHome.setText(
-                "Tente buscar por outro pacote, destino, agência ou tema do fórum"
-        );
+        textoTituloVazioHome.setText(AppSettingsUtils.traduzir(this, "Nenhum resultado encontrado"));
+        textoDescricaoVazioHome.setText(AppSettingsUtils.traduzir(
+                this,
+                "Tente buscar por outro pacote, destino, agencia ou tema do forum"
+        ));
     }
 
     private boolean destinoCorrespondeBusca(Destino destino, String busca) {
@@ -741,13 +743,15 @@ public class MainActivity extends AppCompatActivity {
             secaoFavoritosHome.setVisibility(favoritosHome.isEmpty() && !buscaVazia ? View.GONE : View.VISIBLE);
 
             if (favoritosHome.isEmpty() && !buscaVazia) {
-                textoResumoFavoritosHome.setText("Nenhum favorito encontrado");
+                textoResumoFavoritosHome.setText(AppSettingsUtils.traduzir(this, "Nenhum favorito encontrado"));
             } else {
-                textoResumoFavoritosHome.setText(
-                        favoritosHome.size() == 1
-                                ? "1 destino salvo por você"
-                                : favoritosHome.size() + " destinos salvos por você"
-                );
+                textoResumoFavoritosHome.setText(AppSettingsUtils.traduzirFormatado(
+                        this,
+                        favoritosHome.size() == 1 ? "1 destino salvo por voce" : "%d destinos salvos por voce",
+                        favoritosHome.size() == 1 ? "1 destination saved by you" : "%d destinations saved by you",
+                        favoritosHome.size() == 1 ? "1 destino guardado por ti" : "%d destinos guardados por ti",
+                        favoritosHome.size()
+                ));
             }
         }
 

@@ -33,10 +33,13 @@ import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.util.AnimationUtils;
+import com.example.mapadointercambista.util.AppNotificationUtils;
+import com.example.mapadointercambista.util.AppSettingsUtils;
 import com.example.mapadointercambista.util.AvatarUtils;
 import com.example.mapadointercambista.util.ForumApiMapper;
 import com.example.mapadointercambista.util.ForumLimits;
 import com.example.mapadointercambista.util.InputSecurityUtils;
+import com.example.mapadointercambista.util.InteractionRateLimiter;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.imageview.ShapeableImageView;
 
@@ -405,7 +408,10 @@ public class RespostasForumActivity extends AppCompatActivity {
 
     private void configurarCaixaResponder() {
         if (sessionManager.estaLogado()) {
-            textoResponder.setText("Escreva uma resposta para esta conversa");
+            textoResponder.setText(AppSettingsUtils.traduzir(
+                    this,
+                    "Escreva uma resposta para esta conversa"
+            ));
 
             String fotoUsuario = sessionManager.getFotoUsuario();
             iconeAvatarResponder.setImageTintList(null);
@@ -426,7 +432,10 @@ public class RespostasForumActivity extends AppCompatActivity {
                 iconeAvatarResponder.setImageBitmap(avatar);
             }
         } else {
-            textoResponder.setText("Entre em sua conta para participar da conversa");
+            textoResponder.setText(AppSettingsUtils.traduzir(
+                    this,
+                    "Entre em sua conta para participar da conversa"
+            ));
             iconeAvatarResponder.setImageResource(R.drawable.ic_user);
             iconeAvatarResponder.setImageTintList(
                     ContextCompat.getColorStateList(this, android.R.color.white)
@@ -442,6 +451,10 @@ public class RespostasForumActivity extends AppCompatActivity {
             }
 
             if (postAtual == null || postAtual.getId() == null || !v.isEnabled()) {
+                return;
+            }
+
+            if (!reacaoPostOriginalPermitida()) {
                 return;
             }
 
@@ -467,6 +480,10 @@ public class RespostasForumActivity extends AppCompatActivity {
             }
 
             if (postAtual == null || postAtual.getId() == null || !v.isEnabled()) {
+                return;
+            }
+
+            if (!reacaoPostOriginalPermitida()) {
                 return;
             }
 
@@ -533,6 +550,24 @@ public class RespostasForumActivity extends AppCompatActivity {
         return mesmoEmail || mesmoUsername;
     }
 
+    private boolean reacaoPostOriginalPermitida() {
+        String chave = "post_original:"
+                + normalizarIdentidade(sessionManager.getEmailUsuario())
+                + ":"
+                + textoSeguro(postAtual != null ? postAtual.getId() : "", "");
+
+        if (InteractionRateLimiter.podeExecutar(chave)) {
+            return true;
+        }
+
+        Toast.makeText(this, "Aguarde um instante antes de reagir novamente.", Toast.LENGTH_SHORT).show();
+        return false;
+    }
+
+    private String normalizarIdentidade(String valor) {
+        return valor == null ? "" : valor.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
     private void atualizarEstadoVisualPostOriginal() {
         if (postAtual == null) {
             return;
@@ -580,13 +615,19 @@ public class RespostasForumActivity extends AppCompatActivity {
 
         textoBadgeVocePostOriginal.setVisibility(ehAutor ? View.VISIBLE : View.GONE);
 
-        nome.setText(textoSeguro(postAtual.getAutorNome(), "Usuário"));
+        nome.setText(textoSeguro(postAtual.getAutorNome(), AppSettingsUtils.traduzir(this, "Usuario")));
         tempo.setText("· " + postAtual.getTempoPostagem());
-        tituloPostOriginal.setText(textoSeguro(postAtual.getTitulo(), "Sem título"));
+        tituloPostOriginal.setText(textoSeguro(postAtual.getTitulo(), AppSettingsUtils.traduzir(this, "Sem titulo")));
         mensagem.setText(textoSeguro(postAtual.getMensagem(), ""));
         textoLikes.setText(String.valueOf(postAtual.getLikes()));
         textoDislikes.setText(String.valueOf(postAtual.getDislikes()));
-        textoRespostas.setText(postAtual.getQuantidadeRespostas() + " respostas");
+        textoRespostas.setText(AppSettingsUtils.traduzirFormatado(
+                this,
+                "%d respostas",
+                "%d replies",
+                "%d respuestas",
+                postAtual.getQuantidadeRespostas()
+        ));
 
         atualizarEstadoVisualPostOriginal();
     }
@@ -642,6 +683,16 @@ public class RespostasForumActivity extends AppCompatActivity {
                         postAtual.setQuantidadeRespostasServidor(respostasMescladas.size());
 
                         salvarRespostasNoStorage(respostasMescladas);
+                        AppNotificationUtils.notificarNovaRespostaSeNecessario(
+                                RespostasForumActivity.this,
+                                postAtual,
+                                respostasMescladas.size()
+                        );
+                        AppNotificationUtils.notificarInteracoesRespostasSeNecessario(
+                                RespostasForumActivity.this,
+                                postAtual,
+                                respostasMescladas
+                        );
 
                         adapter.notifyDataSetChanged();
                         atualizarEstadoVazioRespostas();
@@ -664,6 +715,7 @@ public class RespostasForumActivity extends AppCompatActivity {
             respostasExibidas.addAll(postAtual.getRespostas());
         }
 
+        AppNotificationUtils.notificarInteracoesRespostasSeNecessario(this, postAtual, respostasExibidas);
         adapter.notifyDataSetChanged();
         atualizarEstadoVazioRespostas();
         preencherPostOriginal();

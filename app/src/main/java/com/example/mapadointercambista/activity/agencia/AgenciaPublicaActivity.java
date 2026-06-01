@@ -25,6 +25,7 @@ import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.network.ApiClient;
 import com.example.mapadointercambista.util.AgenciaImageUtils;
 import com.example.mapadointercambista.util.AnimationUtils;
+import com.example.mapadointercambista.util.AppSettingsUtils;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.PacoteApiMapper;
 import com.example.mapadointercambista.util.PacoteImageUtils;
@@ -84,6 +85,7 @@ public class AgenciaPublicaActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_agencia_publica);
+        AppSettingsUtils.aplicarPreferencias(this);
 
         sessionManager = new SessionManager(this);
         pacoteStorage = new PacoteStorage(this);
@@ -100,8 +102,14 @@ public class AgenciaPublicaActivity extends AppCompatActivity {
         inicializarViews();
         configurarAcoes();
         preencherDadosIniciais();
-        carregarDadosAgencia();
-        carregarPacotesAgencia();
+
+        boolean perfilPrivado = isPerfilDaAgenciaLogada() && !AppSettingsUtils.perfilPublicoVisivel(this);
+        if (perfilPrivado) {
+            preencherPerfilPrivado();
+        } else {
+            carregarDadosAgencia();
+            carregarPacotesAgencia();
+        }
 
         BottomNavigationView bottomNav = findViewById(R.id.bottomNavigation);
         NavigationHelper.configurarBottomNavigation(this, bottomNav, R.id.nav_mundo);
@@ -111,6 +119,7 @@ public class AgenciaPublicaActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         aplicarLayoutPadrao();
+        AppSettingsUtils.aplicarPreferencias(this);
     }
 
     @Override
@@ -183,6 +192,8 @@ public class AgenciaPublicaActivity extends AppCompatActivity {
 
         if (isBlank(emailAgencia)) {
             textoEmailAgenciaPublica.setText("E-mail não informado");
+        } else if (isPerfilDaAgenciaLogada() && !AppSettingsUtils.deveMostrarEmail(this)) {
+            textoEmailAgenciaPublica.setText("E-mail oculto por privacidade");
         } else {
             textoEmailAgenciaPublica.setText(emailAgencia);
         }
@@ -574,6 +585,30 @@ public class AgenciaPublicaActivity extends AppCompatActivity {
     private String textoSeguro(String valor, String fallback) {
         String texto = InputSecurityUtils.sanitizeUserText(valor != null ? valor : "");
         return texto.trim().isEmpty() ? fallback : texto.trim();
+    }
+
+    private void preencherPerfilPrivado() {
+        textoEmailAgenciaPublica.setText("E-mail oculto por privacidade");
+        textoResumoAgenciaPublica.setText("Esta agência optou por manter o perfil comercial mais privado.");
+        textoPacotesAtivosAgenciaPublica.setText("—");
+        textoAvaliacaoAgenciaPublica.setText("—");
+        textoAvaliacoesAgenciaPublica.setText("—");
+        textoTituloPacotesAgenciaPublica.setVisibility(View.GONE);
+        textoVazioPacotesAgenciaPublica.setVisibility(View.GONE);
+        containerPacotesAgenciaPublica.setVisibility(View.GONE);
+        botaoVerTodosPacotesAgenciaPublica.setVisibility(View.GONE);
+    }
+
+    private boolean isPerfilDaAgenciaLogada() {
+        if (sessionManager == null || !sessionManager.estaLogado() || !sessionManager.isContaAgencia()) {
+            return false;
+        }
+
+        String usernameLogado = textoSeguro(sessionManager.getAgenciaUsername(), "").toLowerCase(Locale.ROOT);
+        String emailLogado = textoSeguro(sessionManager.getEmailSessaoAtual(), "").toLowerCase(Locale.ROOT);
+
+        return (!usernameAgencia.isEmpty() && usernameAgencia.equalsIgnoreCase(usernameLogado))
+                || (!emailAgencia.isEmpty() && emailAgencia.equalsIgnoreCase(emailLogado));
     }
 
     private boolean isBlank(String valor) {

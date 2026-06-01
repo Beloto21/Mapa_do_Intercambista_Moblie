@@ -34,90 +34,19 @@ public class ForumStorage {
         prefs.edit().putString(KEY_POSTS, gson.toJson(cachePosts)).apply();
     }
 
-    private List<PostForum> criarPostsExemplo() {
-        List<PostForum> posts = new ArrayList<>();
-
-        long agora = System.currentTimeMillis();
-
-        PostForum post1 = new PostForum(
-                "Marina Alves",
-                "marina.alves@email.com",
-                "",
-                "Vale a pena fazer intercâmbio no Canadá?",
-                "Estou pesquisando opções para estudar e trabalhar no Canadá. Queria saber como foi a experiência de vocês com custo de vida, adaptação e qualidade das escolas.",
-                agora - (2 * 60 * 60 * 1000L)
-        );
-
-        List<RespostaForum> respostas1 = new ArrayList<>();
-        respostas1.add(new RespostaForum("Lucas Ferreira", "lucas.ferreira@email.com", "",
-                "Vale bastante a pena. Toronto é mais cara, mas tem muita oportunidade e estrutura muito boa.",
-                agora - (90 * 60 * 1000L), 0, true, false));
-        respostas1.add(new RespostaForum("Ana Souza", "ana.souza@email.com", "",
-                "Eu fui para Vancouver e gostei muito da segurança e da organização da cidade.",
-                agora - (70 * 60 * 1000L), 0, true, false));
-        respostas1.add(new RespostaForum("Pedro Lima", "pedro.lima@email.com", "",
-                "Só recomendo planejar bem o orçamento porque moradia pesa bastante no início.",
-                agora - (50 * 60 * 1000L), 0, true, false));
-        post1.setRespostas(respostas1);
-
-        PostForum post2 = new PostForum(
-                "Fernanda Costa",
-                "fernanda.costa@email.com",
-                "",
-                "Intercâmbio na Austrália compensa para inglês?",
-                "Queria melhorar meu inglês e também ter uma experiência internacional. A Austrália parece interessante, mas ainda estou em dúvida.",
-                agora - (5 * 60 * 60 * 1000L)
-        );
-
-        List<RespostaForum> respostas2 = new ArrayList<>();
-        respostas2.add(new RespostaForum("Rafael Gomes", "rafael.gomes@email.com", "",
-                "Compensa sim. Sydney é incrível e o contato diário com o idioma ajuda demais.",
-                agora - (4 * 60 * 60 * 1000L), 0, true, false));
-        respostas2.add(new RespostaForum("Juliana Martins", "juliana.martins@email.com", "",
-                "Eu gostei muito, principalmente pela possibilidade de conciliar estudo e rotina mais leve.",
-                agora - (3 * 60 * 60 * 1000L), 0, true, false));
-        respostas2.add(new RespostaForum("Caio Henrique", "caio.henrique@email.com", "",
-                "O único ponto é que o custo de vida pode ser alto dependendo da cidade.",
-                agora - (2 * 60 * 60 * 1000L), 0, true, false));
-        post2.setRespostas(respostas2);
-
-        PostForum post3 = new PostForum(
-                "Beatriz Rocha",
-                "beatriz.rocha@email.com",
-                "",
-                "Qual país vocês indicam para o primeiro intercâmbio?",
-                "Estou querendo fazer meu primeiro intercâmbio e queria uma opção com boa adaptação, segurança e custo razoável.",
-                agora - (8 * 60 * 60 * 1000L)
-        );
-
-        List<RespostaForum> respostas3 = new ArrayList<>();
-        respostas3.add(new RespostaForum("Gustavo Nunes", "gustavo.nunes@email.com", "",
-                "Irlanda costuma ser uma porta de entrada muito boa para quem vai pela primeira vez.",
-                agora - (7 * 60 * 60 * 1000L), 0, true, false));
-        respostas3.add(new RespostaForum("Larissa Melo", "larissa.melo@email.com", "",
-                "Canadá também é excelente, principalmente para quem busca organização e qualidade de vida.",
-                agora - (6 * 60 * 60 * 1000L), 0, true, false));
-        respostas3.add(new RespostaForum("Thiago Barros", "thiago.barros@email.com", "",
-                "Eu olharia muito para o objetivo: idioma, trabalho, faculdade ou experiência cultural.",
-                agora - (5 * 60 * 60 * 1000L), 0, true, false));
-        post3.setRespostas(respostas3);
-
-        posts.add(sanitizarPost(post1));
-        posts.add(sanitizarPost(post2));
-        posts.add(sanitizarPost(post3));
-
-        return posts;
-    }
-
     public synchronized List<PostForum> carregarPosts() {
         if (cachePosts != null) {
+            List<PostForum> normalizados = normalizarPosts(cachePosts);
+            if (normalizados.size() != cachePosts.size()) {
+                cachePosts = new ArrayList<>(normalizados);
+                prefs.edit().putString(KEY_POSTS, gson.toJson(cachePosts)).apply();
+            }
             return new ArrayList<>(cachePosts);
         }
 
         String json = prefs.getString(KEY_POSTS, null);
         if (json == null || json.trim().isEmpty()) {
-            cachePosts = criarPostsExemplo();
-            salvarPosts(cachePosts);
+            cachePosts = new ArrayList<>();
             return new ArrayList<>(cachePosts);
         }
 
@@ -125,6 +54,9 @@ public class ForumStorage {
             Type type = new TypeToken<List<PostForum>>() {}.getType();
             List<PostForum> posts = gson.fromJson(json, type);
             cachePosts = normalizarPosts(posts);
+            if (posts != null && cachePosts.size() != posts.size()) {
+                prefs.edit().putString(KEY_POSTS, gson.toJson(cachePosts)).apply();
+            }
             return new ArrayList<>(cachePosts);
         } catch (JsonSyntaxException | IllegalStateException e) {
             cachePosts = new ArrayList<>();
@@ -710,6 +642,10 @@ public class ForumStorage {
                 continue;
             }
 
+            if (isPostMockado(post)) {
+                continue;
+            }
+
             post.setAutorNome(limitar(
                     InputSecurityUtils.sanitizeUserText(post.getAutorNome()),
                     ForumLimits.MAX_NOME_AUTOR
@@ -759,6 +695,27 @@ public class ForumStorage {
         }
 
         return listaNormalizada;
+    }
+
+    private boolean isPostMockado(PostForum post) {
+        if (post == null) {
+            return false;
+        }
+
+        String email = normalizarEmail(post.getAutorEmail());
+        String titulo = InputSecurityUtils.sanitizeUserText(post.getTitulo()).trim().toLowerCase(java.util.Locale.ROOT);
+
+        return email.equals("marina.alves@email.com")
+                || email.equals("fernanda.costa@email.com")
+                || email.equals("beatriz.rocha@email.com")
+                || email.equals("markito@forum.com")
+                || email.equals("juninho@forum.com")
+                || email.equals("xd@forum.com")
+                || titulo.equals("primeiras impressões do aplicativo")
+                || titulo.equals("primeiras impressÃµes do aplicativo")
+                || titulo.equals("feedback sobre a experiência")
+                || titulo.equals("feedback sobre a experiÃªncia")
+                || titulo.equals("visual e proposta do app");
     }
 
     private boolean isPostValido(PostForum post) {

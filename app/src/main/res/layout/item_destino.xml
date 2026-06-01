@@ -3,6 +3,7 @@
 <androidx.cardview.widget.CardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_margin="6dp"
@@ -70,7 +71,7 @@
                 android:layout_marginTop="4dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="País • Idioma"
+                tools:text="Pais - Idioma"
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 
@@ -99,7 +100,7 @@
                     android:layout_marginStart="8dp"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="4.8 (120 avaliações)"
+                    tools:text="0.0 (0 avaliacoes)"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
             </LinearLayout>

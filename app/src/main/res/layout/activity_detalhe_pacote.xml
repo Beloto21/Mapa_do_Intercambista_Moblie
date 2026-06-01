@@ -3,6 +3,7 @@
     android:id="@+id/main"
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/background_secondary">
@@ -73,7 +74,7 @@
                         android:paddingTop="5dp"
                         android:paddingEnd="12dp"
                         android:paddingBottom="5dp"
-                        android:text="Ativo"
+                        tools:text="Ativo"
                         android:textColor="@color/green_like_active"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -91,7 +92,7 @@
                             android:id="@+id/textoTituloPacoteDetalhe"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Inglês em Oxford"
+                            tools:text="Pacote de intercambio"
                             android:textColor="@color/text_on_primary"
                             android:textSize="27sp"
                             android:textStyle="bold"
@@ -105,7 +106,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="Oxford, Inglaterra"
+                            tools:text="Cidade, pais"
                             android:textColor="@color/text_on_primary"
                             android:textSize="14sp"
                             android:alpha="0.92" />
@@ -115,7 +116,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="Agência: Explore Abroad"
+                            tools:text="Agencia responsavel"
                             android:textColor="@color/text_on_primary"
                             android:textSize="14sp"
                             android:textStyle="bold"
@@ -151,7 +152,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="R$ 12.500"
+                        tools:text="R$ 0,00"
                         android:textColor="@color/brand_blue"
                         android:textSize="28sp"
                         android:textStyle="bold" />
@@ -179,7 +180,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
-                            android:text="4.8 • 24 avaliações"
+                            tools:text="0.0 - 0 avaliacoes"
                             android:textColor="@color/text_secondary"
                             android:textSize="13sp" />
                     </LinearLayout>
@@ -298,7 +299,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:gravity="center"
-                            android:text="8 semanas"
+                            tools:text="Duracao"
                             android:textColor="@color/text_primary"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -343,7 +344,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:gravity="center"
-                            android:text="Inglês"
+                            tools:text="Idioma"
                             android:textColor="@color/text_primary"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -387,7 +388,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:gravity="center"
-                            android:text="Curso"
+                            tools:text="Programa"
                             android:textColor="@color/text_primary"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -444,7 +445,7 @@
                             android:layout_marginTop="2dp"
                             android:ellipsize="end"
                             android:maxLines="1"
-                            android:text="Agência parceira"
+                            tools:text="Agencia parceira"
                             android:textColor="@color/text_primary"
                             android:textSize="16sp"
                             android:textStyle="bold" />
@@ -456,7 +457,7 @@
                             android:layout_marginTop="2dp"
                             android:ellipsize="end"
                             android:maxLines="1"
-                            android:text="@agencia"
+                            tools:text="@usuario"
                             android:textColor="@color/text_secondary"
                             android:textSize="13sp" />
                     </LinearLayout>
@@ -497,7 +498,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:lineSpacingExtra="2dp"
-                        android:text="Descrição do pacote"
+                        tools:text="Descricao do pacote"
                         android:textColor="@color/text_primary"
                         android:textSize="15sp" />
 

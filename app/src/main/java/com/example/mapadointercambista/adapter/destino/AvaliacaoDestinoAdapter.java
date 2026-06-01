@@ -30,6 +30,7 @@ import com.example.mapadointercambista.util.InteractionRateLimiter;
 import com.example.mapadointercambista.util.PerfilPublicoNavigator;
 import com.google.android.material.imageview.ShapeableImageView;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class AvaliacaoDestinoAdapter extends RecyclerView.Adapter<AvaliacaoDestinoAdapter.ViewHolder> {
@@ -269,14 +270,19 @@ public class AvaliacaoDestinoAdapter extends RecyclerView.Adapter<AvaliacaoDesti
         inputMensagem.setText(avaliacao.getMensagem());
         ratingBar.setRating(avaliacao.getNotaEstrelas());
 
+        List<String> agenciasDialog = new ArrayList<>(agenciasDisponiveis);
+        if (agenciasDialog.isEmpty()) {
+            agenciasDialog.add("Agência não informada");
+        }
+
         ArrayAdapter<String> spinnerAdapter = new ArrayAdapter<>(
                 context,
                 android.R.layout.simple_spinner_dropdown_item,
-                agenciasDisponiveis
+                agenciasDialog
         );
         spinnerAgencia.setAdapter(spinnerAdapter);
 
-        int posicaoSelecionada = agenciasDisponiveis.indexOf(avaliacao.getAgenciaEscolhida());
+        int posicaoSelecionada = agenciasDialog.indexOf(avaliacao.getAgenciaEscolhida());
         if (posicaoSelecionada >= 0) {
             spinnerAgencia.setSelection(posicaoSelecionada);
         }
@@ -288,7 +294,9 @@ public class AvaliacaoDestinoAdapter extends RecyclerView.Adapter<AvaliacaoDesti
                 .setPositiveButton("Salvar", (dialog, which) -> {
                     String mensagem = inputMensagem.getText().toString().trim();
                     float nota = ratingBar.getRating();
-                    String agencia = spinnerAgencia.getSelectedItem().toString();
+                    String agencia = spinnerAgencia.getSelectedItem() != null
+                            ? spinnerAgencia.getSelectedItem().toString()
+                            : "Agência não informada";
 
                     if (mensagem.isEmpty()) {
                         Toast.makeText(context, "Digite sua avaliação", Toast.LENGTH_SHORT).show();

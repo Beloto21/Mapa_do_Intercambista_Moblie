@@ -84,11 +84,14 @@
                 <LinearLayout
                     android:id="@+id/itemIdiomaConfiguracoes"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="64dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
+                    android:paddingTop="12dp"
                     android:paddingStart="18dp"
-                    android:paddingEnd="18dp">
+                    android:paddingEnd="18dp"
+                    android:paddingBottom="12dp">
 
                     <TextView
                         android:layout_width="0dp"
@@ -116,11 +119,14 @@
                 <LinearLayout
                     android:id="@+id/itemNotificacoesConfiguracoes"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="64dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
+                    android:paddingTop="12dp"
                     android:paddingStart="18dp"
-                    android:paddingEnd="18dp">
+                    android:paddingEnd="18dp"
+                    android:paddingBottom="12dp">
 
                     <TextView
                         android:layout_width="0dp"
@@ -148,11 +154,14 @@
                 <LinearLayout
                     android:id="@+id/itemLocalizacaoConfiguracoes"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="64dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
+                    android:paddingTop="12dp"
                     android:paddingStart="18dp"
-                    android:paddingEnd="18dp">
+                    android:paddingEnd="18dp"
+                    android:paddingBottom="12dp">
 
                     <TextView
                         android:id="@+id/textoTituloLocalizacaoConfiguracoes"
@@ -181,11 +190,14 @@
                 <LinearLayout
                     android:id="@+id/itemAcessibilidadeConfiguracoes"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="64dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
+                    android:paddingTop="12dp"
                     android:paddingStart="18dp"
-                    android:paddingEnd="18dp">
+                    android:paddingEnd="18dp"
+                    android:paddingBottom="12dp">
 
                     <TextView
                         android:layout_width="0dp"
@@ -231,11 +243,14 @@
                 <LinearLayout
                     android:id="@+id/itemPrivacidadeConfiguracoes"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="64dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
+                    android:paddingTop="12dp"
                     android:paddingStart="18dp"
-                    android:paddingEnd="18dp">
+                    android:paddingEnd="18dp"
+                    android:paddingBottom="12dp">
 
                     <TextView
                         android:id="@+id/textoTituloPrivacidadeConfiguracoes"
@@ -264,11 +279,14 @@
                 <LinearLayout
                     android:id="@+id/itemSegurancaConfiguracoes"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="64dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
+                    android:paddingTop="12dp"
                     android:paddingStart="18dp"
-                    android:paddingEnd="18dp">
+                    android:paddingEnd="18dp"
+                    android:paddingBottom="12dp">
 
                     <TextView
                         android:layout_width="0dp"
@@ -314,11 +332,14 @@
                 <LinearLayout
                     android:id="@+id/itemTermosConfiguracoes"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="64dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
+                    android:paddingTop="12dp"
                     android:paddingStart="18dp"
-                    android:paddingEnd="18dp">
+                    android:paddingEnd="18dp"
+                    android:paddingBottom="12dp">
 
                     <TextView
                         android:layout_width="0dp"
@@ -346,11 +367,14 @@
                 <LinearLayout
                     android:id="@+id/itemSuporteConfiguracoes"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="64dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
+                    android:paddingTop="12dp"
                     android:paddingStart="18dp"
-                    android:paddingEnd="18dp">
+                    android:paddingEnd="18dp"
+                    android:paddingBottom="12dp">
 
                     <TextView
                         android:layout_width="0dp"

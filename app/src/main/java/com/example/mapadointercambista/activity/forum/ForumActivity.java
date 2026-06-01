@@ -24,7 +24,6 @@ import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.adapter.forum.PostForumAdapter;
 import com.example.mapadointercambista.dto.response.ForumResponseDto;
 import com.example.mapadointercambista.dto.response.RespostaResponseDto;
-import com.example.mapadointercambista.model.forum.ForumRepository;
 import com.example.mapadointercambista.model.forum.ForumStorage;
 import com.example.mapadointercambista.model.forum.PostForum;
 import com.example.mapadointercambista.model.forum.RespostaForum;
@@ -281,11 +280,6 @@ public class ForumActivity extends AppCompatActivity {
 
     private void carregarPostsLocais() {
         List<PostForum> posts = forumStorage.carregarPosts();
-
-        if (posts.isEmpty()) {
-            posts = ForumRepository.criarPostsIniciais();
-            forumStorage.salvarPosts(posts);
-        }
 
         postsOriginais.clear();
         postsOriginais.addAll(posts);
@@ -566,11 +560,6 @@ public class ForumActivity extends AppCompatActivity {
 
     private void carregarPostsIniciais() {
         List<PostForum> posts = forumStorage.carregarPosts();
-
-        if (posts.isEmpty()) {
-            posts = ForumRepository.criarPostsIniciais();
-            forumStorage.salvarPosts(posts);
-        }
 
         postsOriginais.clear();
         postsOriginais.addAll(posts);

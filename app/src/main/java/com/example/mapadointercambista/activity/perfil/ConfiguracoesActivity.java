@@ -5,7 +5,6 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.InputFilter;
 import android.view.View;
-import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.RadioButton;
 import android.widget.TextView;
@@ -34,6 +33,8 @@ public class ConfiguracoesActivity extends AppCompatActivity {
     private static final String KEY_MOSTRAR_EMAIL = "mostrar_email";
     private static final String KEY_RELOGIN_APP = "relogin_app";
     private static final String KEY_BLOQUEAR_SCREENSHOT = "bloquear_screenshot";
+    private static final String KEY_PROTECAO_APP = "protecao_app";
+    private static final String KEY_APP_BACKGROUND_AT = "app_background_at";
 
     private SessionManager sessionManager;
     private SharedPreferences prefs;
@@ -309,25 +310,25 @@ public class ConfiguracoesActivity extends AppCompatActivity {
                         getString(R.string.security_strong),
                         getString(R.string.security_max)
                 },
-                new String[]{"padrao", "reforcado", "maximo"},
+                new String[]{"padrao", "bloquear_capturas", "privacidade_maxima"},
                 valorAtual,
                 valor -> {
-                    boolean novoRelogin = false;
-                    boolean novoBloquearScreenshot = false;
+                    boolean bloquearScreenshot = !"padrao".equals(valor);
+                    boolean ocultarEmail = "privacidade_maxima".equals(valor);
 
-                    if ("reforcado".equals(valor)) {
-                        novoRelogin = true;
-                    } else if ("maximo".equals(valor)) {
-                        novoRelogin = true;
-                        novoBloquearScreenshot = true;
+                    SharedPreferences.Editor editor = prefs.edit()
+                            .putString(KEY_PROTECAO_APP, valor)
+                            .putBoolean(KEY_BLOQUEAR_SCREENSHOT, bloquearScreenshot)
+                            .putBoolean(KEY_RELOGIN_APP, false)
+                            .remove(KEY_APP_BACKGROUND_AT);
+
+                    if (ocultarEmail) {
+                        editor.putBoolean(KEY_MOSTRAR_EMAIL, false);
                     }
 
-                    prefs.edit()
-                            .putBoolean(KEY_RELOGIN_APP, novoRelogin)
-                            .putBoolean(KEY_BLOQUEAR_SCREENSHOT, novoBloquearScreenshot)
-                            .apply();
+                    editor.apply();
 
-                    AppSettingsUtils.aplicarProtecaoDeTela(this);
+                    AppSettingsUtils.aplicarPreferencias(this);
                     atualizarResumoConfiguracoes();
 
                     Toast.makeText(this, getString(R.string.settings_security_saved), Toast.LENGTH_SHORT).show();
@@ -437,7 +438,9 @@ public class ConfiguracoesActivity extends AppCompatActivity {
                 return getString(R.string.notifications_none);
             case "todas":
             default:
-                return getString(R.string.notifications_all);
+                return getString(isAgencia()
+                        ? R.string.notifications_all_agency
+                        : R.string.notifications_all);
         }
     }
 
@@ -483,18 +486,15 @@ public class ConfiguracoesActivity extends AppCompatActivity {
     }
 
     private String getSegurancaSelecionadaLabel() {
-        boolean relogin = prefs.getBoolean(KEY_RELOGIN_APP, false);
-        boolean bloquearScreenshot = prefs.getBoolean(KEY_BLOQUEAR_SCREENSHOT, false);
-
-        if (relogin && bloquearScreenshot) {
-            return getString(R.string.security_max_summary);
+        switch (getValorSegurancaAtual()) {
+            case "privacidade_maxima":
+                return getString(R.string.security_max_summary);
+            case "bloquear_capturas":
+                return getString(R.string.security_strong);
+            case "padrao":
+            default:
+                return getString(R.string.security_default);
         }
-
-        if (relogin) {
-            return getString(R.string.security_strong);
-        }
-
-        return getString(R.string.security_default);
     }
 
     private String getValorPrivacidadeAtual() {
@@ -513,32 +513,16 @@ public class ConfiguracoesActivity extends AppCompatActivity {
     }
 
     private String getValorSegurancaAtual() {
-        boolean relogin = prefs.getBoolean(KEY_RELOGIN_APP, false);
-        boolean bloquearScreenshot = prefs.getBoolean(KEY_BLOQUEAR_SCREENSHOT, false);
-
-        if (relogin && bloquearScreenshot) {
-            return "maximo";
+        String protecao = prefs.getString(KEY_PROTECAO_APP, "");
+        if ("privacidade_maxima".equals(protecao) || "bloquear_capturas".equals(protecao)) {
+            return protecao;
         }
 
-        if (relogin) {
-            return "reforcado";
+        if (prefs.getBoolean(KEY_BLOQUEAR_SCREENSHOT, false)) {
+            return "bloquear_capturas";
         }
 
         return "padrao";
-    }
-
-    private void aplicarProtecaoDeTela() {
-        boolean bloquearScreenshot = getSharedPreferences(PREF_CONFIG, MODE_PRIVATE)
-                .getBoolean(KEY_BLOQUEAR_SCREENSHOT, false);
-
-        if (bloquearScreenshot) {
-            getWindow().setFlags(
-                    WindowManager.LayoutParams.FLAG_SECURE,
-                    WindowManager.LayoutParams.FLAG_SECURE
-            );
-        } else {
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        }
     }
 
     private void aplicarLayoutPadrao() {

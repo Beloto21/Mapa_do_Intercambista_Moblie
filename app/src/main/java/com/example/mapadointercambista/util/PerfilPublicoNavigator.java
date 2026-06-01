@@ -25,6 +25,7 @@ public class PerfilPublicoNavigator {
         String fotoSegura = fotoUri != null ? fotoUri.trim() : "";
 
         String username = id.contains("@") ? "" : id;
+        String email = id.contains("@") ? id : "";
 
         if (username.isEmpty() && nomeSeguro.isEmpty()) {
             Toast.makeText(context, "Perfil indisponível no momento.", Toast.LENGTH_SHORT).show();
@@ -33,6 +34,7 @@ public class PerfilPublicoNavigator {
 
         Intent intent = new Intent(context, IntercambistaPublicaActivity.class);
         intent.putExtra(IntercambistaPublicaActivity.EXTRA_USERNAME, username);
+        intent.putExtra(IntercambistaPublicaActivity.EXTRA_EMAIL, email);
         intent.putExtra(IntercambistaPublicaActivity.EXTRA_NOME, nomeSeguro);
         intent.putExtra(IntercambistaPublicaActivity.EXTRA_FOTO, fotoSegura);
 

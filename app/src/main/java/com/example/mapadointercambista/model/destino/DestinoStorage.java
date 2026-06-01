@@ -32,6 +32,9 @@ public class DestinoStorage {
 
     public synchronized List<Destino> carregarDestinos() {
         if (cacheDestinos != null && !cacheDestinos.isEmpty()) {
+            if (removerAvaliacoesMockadas(cacheDestinos)) {
+                salvarDestinos(cacheDestinos);
+            }
             return new ArrayList<>(cacheDestinos);
         }
 
@@ -41,7 +44,7 @@ public class DestinoStorage {
             List<Destino> iniciais = DestinoRepository.getDestinos();
             cacheDestinos = iniciais != null ? new ArrayList<>(iniciais) : new ArrayList<>();
 
-            boolean alterado = garantirAvaliacoesPadrao(cacheDestinos);
+            removerAvaliacoesMockadas(cacheDestinos);
             salvarDestinos(cacheDestinos);
 
             return new ArrayList<>(cacheDestinos);
@@ -51,7 +54,7 @@ public class DestinoStorage {
         List<Destino> destinos = gson.fromJson(json, type);
         cacheDestinos = destinos != null ? destinos : new ArrayList<>();
 
-        boolean alterado = garantirAvaliacoesPadrao(cacheDestinos);
+        boolean alterado = removerAvaliacoesMockadas(cacheDestinos);
         if (alterado) {
             salvarDestinos(cacheDestinos);
         }
@@ -59,7 +62,7 @@ public class DestinoStorage {
         return new ArrayList<>(cacheDestinos);
     }
 
-    private boolean garantirAvaliacoesPadrao(List<Destino> destinos) {
+    private boolean removerAvaliacoesMockadas(List<Destino> destinos) {
         if (destinos == null || destinos.isEmpty()) {
             return false;
         }
@@ -71,67 +74,43 @@ public class DestinoStorage {
 
             List<AvaliacaoDestino> avaliacoes = destino.getListaAvaliacoes();
             if (avaliacoes == null) {
-                avaliacoes = new ArrayList<>();
+                destino.setListaAvaliacoes(new ArrayList<>());
+                alterado = true;
+                continue;
             }
 
-            int faltantes = 3 - avaliacoes.size();
-            if (faltantes > 0) {
-                avaliacoes.addAll(criarAvaliacoesPadrao(destino, faltantes));
+            if (avaliacoes.removeIf(this::isAvaliacaoMockada)) {
                 destino.setListaAvaliacoes(avaliacoes);
                 alterado = true;
+            } else {
+                destino.recalcularResumoAvaliacoes();
             }
         }
 
         return alterado;
     }
 
-    private List<AvaliacaoDestino> criarAvaliacoesPadrao(Destino destino, int quantidade) {
-        List<AvaliacaoDestino> lista = new ArrayList<>();
-        long agora = System.currentTimeMillis();
-
-        String nomeDestino = destino.getNome() != null ? destino.getNome() : "destino";
-        List<String> agencias = destino.getAgencias();
-        String agencia1 = (agencias != null && !agencias.isEmpty()) ? agencias.get(0) : "Agência Internacional";
-        String agencia2 = (agencias != null && agencias.size() > 1) ? agencias.get(1) : agencia1;
-        String agencia3 = (agencias != null && agencias.size() > 2) ? agencias.get(2) : agencia1;
-
-        if (quantidade >= 1) {
-            lista.add(new AvaliacaoDestino(
-                    "Camila Ribeiro",
-                    "camila.ribeiro@email.com",
-                    "",
-                    "Tive uma experiência muito boa em " + nomeDestino + ". Gostei da organização, do suporte e da adaptação inicial.",
-                    5.0f,
-                    agencia1,
-                    agora - (3 * 24 * 60 * 60 * 1000L)
-            ));
+    private boolean isAvaliacaoMockada(AvaliacaoDestino avaliacao) {
+        if (avaliacao == null) {
+            return false;
         }
 
-        if (quantidade >= 2) {
-            lista.add(new AvaliacaoDestino(
-                    "Bruno Santos",
-                    "bruno.santos@email.com",
-                    "",
-                    "O destino é excelente e o processo foi tranquilo. Só achei importante ir com planejamento financeiro.",
-                    4.5f,
-                    agencia2,
-                    agora - (5 * 24 * 60 * 60 * 1000L)
-            ));
-        }
+        String email = avaliacao.getAutorEmail() != null
+                ? avaliacao.getAutorEmail().trim().toLowerCase(java.util.Locale.ROOT)
+                : "";
+        String nome = avaliacao.getAutorNome() != null
+                ? avaliacao.getAutorNome().trim().toLowerCase(java.util.Locale.ROOT)
+                : "";
 
-        if (quantidade >= 3) {
-            lista.add(new AvaliacaoDestino(
-                    "Patrícia Lima",
-                    "patricia.lima@email.com",
-                    "",
-                    "Gostei bastante da experiência cultural e das oportunidades. Recomendaria para quem quer evoluir no idioma.",
-                    4.0f,
-                    agencia3,
-                    agora - (7 * 24 * 60 * 60 * 1000L)
-            ));
-        }
-
-        return lista;
+        return email.equals("spring@teste.com")
+                || email.equals("spring2@teste.com")
+                || email.equals("camila.ribeiro@email.com")
+                || email.equals("bruno.santos@email.com")
+                || email.equals("patricia.lima@email.com")
+                || nome.equals("springpablos")
+                || nome.equals("camila ribeiro")
+                || nome.equals("bruno santos")
+                || nome.equals("patricia lima");
     }
 
     public synchronized Destino buscarDestinoPorId(String destinoId) {

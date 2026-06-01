@@ -6,12 +6,8 @@ import java.util.List;
 
 public class PacoteIntercambio implements Serializable {
 
-    private static final int QUANTIDADE_AVALIACOES_PADRAO = 3;
     private static final String EMAIL_AVALIACAO_PADRAO_PREFIXO = "feedback.pacote.";
     private static final String EMAIL_AVALIACAO_LEGADA_PREFIXO = "intercambista";
-    private static final String MENSAGEM_AVALIACAO_LEGADA =
-            "Ótimo pacote, atendimento claro e boa experiência.";
-
     private String id;
     private String titulo;
     private String pais;
@@ -67,7 +63,7 @@ public class PacoteIntercambio implements Serializable {
                 precoFormatado,
                 descricao,
                 ativo,
-                criarAvaliacoesPadrao(id, titulo, pais, cidade, idioma, tipoPrograma, duracao, agenciaNome, nota, avaliacoes)
+                new ArrayList<>()
         );
     }
 
@@ -113,78 +109,9 @@ public class PacoteIntercambio implements Serializable {
             listaAvaliacoes = new ArrayList<>();
         }
 
-        if (!deveAtualizarAvaliacoesPadrao()) {
-            recalcularResumoAvaliacoes();
-            return false;
-        }
-
-        float notaBase = nota > 0 ? nota : 4.7f;
-        int quantidadeBase = Math.max(avaliacoes, QUANTIDADE_AVALIACOES_PADRAO);
-        listaAvaliacoes = criarAvaliacoesPadrao(
-                id,
-                titulo,
-                pais,
-                cidade,
-                idioma,
-                tipoPrograma,
-                duracao,
-                agenciaNome,
-                notaBase,
-                quantidadeBase
-        );
+        boolean removeuMock = listaAvaliacoes.removeIf(this::isAvaliacaoGeradaPeloApp);
         recalcularResumoAvaliacoes();
-        return true;
-    }
-
-    private boolean deveAtualizarAvaliacoesPadrao() {
-        if (listaAvaliacoes == null || listaAvaliacoes.isEmpty()) {
-            return nota > 0 || avaliacoes > 0;
-        }
-
-        for (AvaliacaoPacote avaliacao : listaAvaliacoes) {
-            if (!isAvaliacaoGeradaPeloApp(avaliacao)) {
-                return false;
-            }
-        }
-
-        return listaAvaliacoes.size() != QUANTIDADE_AVALIACOES_PADRAO
-                || contemAvaliacaoLegada()
-                || contemAvaliacaoDeOutroPacote();
-    }
-
-    private boolean contemAvaliacaoLegada() {
-        for (AvaliacaoPacote avaliacao : listaAvaliacoes) {
-            String email = avaliacao != null && avaliacao.getAutorEmail() != null
-                    ? avaliacao.getAutorEmail().trim().toLowerCase(java.util.Locale.ROOT)
-                    : "";
-            String mensagem = avaliacao != null && avaliacao.getMensagem() != null
-                    ? avaliacao.getMensagem().trim()
-                    : "";
-
-            if (email.startsWith(EMAIL_AVALIACAO_LEGADA_PREFIXO)
-                    || MENSAGEM_AVALIACAO_LEGADA.equals(mensagem)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private boolean contemAvaliacaoDeOutroPacote() {
-        String slugPacote = slugSeguro(id);
-
-        for (AvaliacaoPacote avaliacao : listaAvaliacoes) {
-            String email = avaliacao != null && avaliacao.getAutorEmail() != null
-                    ? avaliacao.getAutorEmail().trim().toLowerCase(java.util.Locale.ROOT)
-                    : "";
-
-            if (email.startsWith(EMAIL_AVALIACAO_PADRAO_PREFIXO)
-                    && !email.contains("." + slugPacote + "@")) {
-                return true;
-            }
-        }
-
-        return false;
+        return removeuMock;
     }
 
     private boolean isAvaliacaoGeradaPeloApp(AvaliacaoPacote avaliacao) {
@@ -195,93 +122,6 @@ public class PacoteIntercambio implements Serializable {
         String email = avaliacao.getAutorEmail().trim().toLowerCase(java.util.Locale.ROOT);
         return email.startsWith(EMAIL_AVALIACAO_PADRAO_PREFIXO)
                 || email.startsWith(EMAIL_AVALIACAO_LEGADA_PREFIXO);
-    }
-
-    private static List<AvaliacaoPacote> criarAvaliacoesPadrao(String id,
-                                                               String titulo,
-                                                               String pais,
-                                                               String cidade,
-                                                               String idioma,
-                                                               String tipoPrograma,
-                                                               String duracao,
-                                                               String agenciaNome,
-                                                               float nota,
-                                                               int quantidade) {
-        List<AvaliacaoPacote> lista = new ArrayList<>();
-
-        if (quantidade <= 0 || nota <= 0) {
-            return lista;
-        }
-
-        String[] autores = {
-                "Marina Costa",
-                "Lucas Almeida",
-                "Beatriz Nunes",
-                "Rafael Souza",
-                "Camila Torres",
-                "Joao Ribeiro",
-                "Livia Martins",
-                "Pedro Araujo"
-        };
-
-        String cidadeSegura = textoOuPadrao(cidade, "destino escolhido");
-        String paisSeguro = textoOuPadrao(pais, "pais de destino");
-        String idiomaSeguro = textoOuPadrao(idioma, "idioma");
-        String tipoSeguro = textoOuPadrao(tipoPrograma, "programa");
-        String duracaoSegura = textoOuPadrao(duracao, "periodo informado");
-        String agenciaSegura = textoOuPadrao(agenciaNome, "agencia");
-        String tituloSeguro = textoOuPadrao(titulo, "pacote");
-        String slugPacote = slugSeguro(id);
-
-        String[] mensagens = {
-                "O pacote \"" + tituloSeguro + "\" foi bem organizado. O suporte da "
-                        + agenciaSegura + " antes do embarque deixou tudo mais tranquilo.",
-                "Gostei da combinacao de " + idiomaSeguro + " com a rotina em " + cidadeSegura
-                        + ". A duracao de " + duracaoSegura + " ajudou a aproveitar melhor a experiencia.",
-                "Para quem busca " + tipoSeguro + " em " + paisSeguro
-                        + ", o pacote entrega uma experiencia clara, com orientacoes objetivas do inicio ao fim."
-        };
-
-        float[] notas = {
-                limitarNota(nota),
-                limitarNota(nota - 0.2f),
-                limitarNota(nota + 0.2f)
-        };
-
-        int offsetAutor = hashPositivo(id) % autores.length;
-        int quantidadeReal = Math.min(quantidade, QUANTIDADE_AVALIACOES_PADRAO);
-
-        for (int i = 0; i < quantidadeReal; i++) {
-            lista.add(new AvaliacaoPacote(
-                    autores[(offsetAutor + i) % autores.length],
-                    EMAIL_AVALIACAO_PADRAO_PREFIXO + (i + 1) + "." + slugPacote + "@mapa.local",
-                    "",
-                    mensagens[i],
-                    notas[i],
-                    System.currentTimeMillis() - ((long) (i + 1) * 9 * 60 * 60 * 1000)
-            ));
-        }
-
-        return lista;
-    }
-
-    private static float limitarNota(float valor) {
-        return Math.max(1f, Math.min(5f, valor));
-    }
-
-    private static int hashPositivo(String valor) {
-        return valor != null ? valor.hashCode() & 0x7fffffff : 0;
-    }
-
-    private static String textoOuPadrao(String valor, String padrao) {
-        return valor != null && !valor.trim().isEmpty() ? valor.trim() : padrao;
-    }
-
-    private static String slugSeguro(String valor) {
-        String base = valor != null && !valor.trim().isEmpty() ? valor.trim() : "pacote";
-        String slug = base.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "_");
-        slug = slug.replaceAll("^_+|_+$", "");
-        return slug.isEmpty() ? "pacote" : slug;
     }
 
     public void recalcularResumoAvaliacoes() {

@@ -27,9 +27,7 @@ public class PacoteStorage {
         String json = prefs.getString(KEY_PACOTES, null);
 
         if (json == null || json.trim().isEmpty()) {
-            List<PacoteIntercambio> iniciais = PacoteRepository.getPacotes();
-            salvarPacotes(iniciais);
-            return iniciais;
+            return new ArrayList<>();
         }
 
         Type type = new TypeToken<List<PacoteIntercambio>>() {}.getType();
@@ -40,6 +38,10 @@ public class PacoteStorage {
         }
 
         boolean pacotesAtualizados = false;
+
+        if (pacotes.removeIf(this::isPacoteMockado)) {
+            pacotesAtualizados = true;
+        }
 
         for (PacoteIntercambio pacote : pacotes) {
             if (pacote != null) {
@@ -105,7 +107,7 @@ public class PacoteStorage {
     }
 
     public void resetarPacotesIniciais() {
-        salvarPacotes(PacoteRepository.getPacotes());
+        salvarPacotes(new ArrayList<>());
     }
 
     public boolean adicionarAvaliacao(String pacoteId, AvaliacaoPacote avaliacao) {
@@ -264,5 +266,18 @@ public class PacoteStorage {
 
     private String normalizar(String valor) {
         return valor == null ? "" : valor.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private boolean isPacoteMockado(PacoteIntercambio pacote) {
+        if (pacote == null || pacote.getId() == null) {
+            return false;
+        }
+
+        String id = normalizar(pacote.getId());
+        return id.equals("pacote_oxford_8_sem")
+                || id.equals("pacote_toronto_12_sem")
+                || id.equals("pacote_lisboa_graduacao")
+                || id.equals("pacote_kyoto_cultura")
+                || id.equals("pacote_barcelona_espanhol");
     }
 }

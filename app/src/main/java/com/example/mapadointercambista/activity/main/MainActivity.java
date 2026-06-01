@@ -38,7 +38,6 @@ import com.example.mapadointercambista.model.destino.Destino;
 import com.example.mapadointercambista.model.destino.DestinoRepository;
 import com.example.mapadointercambista.model.destino.DestinoStorage;
 import com.example.mapadointercambista.model.destino.FavoritosStorage;
-import com.example.mapadointercambista.model.forum.ForumRepository;
 import com.example.mapadointercambista.model.forum.ForumStorage;
 import com.example.mapadointercambista.model.forum.PostForum;
 import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
@@ -428,11 +427,6 @@ public class MainActivity extends AppCompatActivity {
     private void carregarForumHomeBase() {
         ForumStorage forumStorage = new ForumStorage(this);
         List<PostForum> posts = forumStorage.carregarPosts();
-
-        if (posts.isEmpty()) {
-            posts = ForumRepository.criarPostsIniciais();
-            forumStorage.salvarPosts(posts);
-        }
 
         todosPostsHome.clear();
 

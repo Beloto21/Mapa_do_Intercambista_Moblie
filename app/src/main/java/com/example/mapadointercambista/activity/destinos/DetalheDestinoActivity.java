@@ -20,9 +20,11 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.mapadointercambista.R;
+import com.example.mapadointercambista.activity.agencia.AgenciaPublicaActivity;
 import com.example.mapadointercambista.activity.pacotes.PacotesActivity;
 import com.example.mapadointercambista.adapter.destino.AvaliacaoDestinoAdapter;
 import com.example.mapadointercambista.adapter.pacote.PacoteAdapter;
+import com.example.mapadointercambista.dto.response.DestinoResponseDto;
 import com.example.mapadointercambista.model.destino.AvaliacaoDestino;
 import com.example.mapadointercambista.model.destino.Destino;
 import com.example.mapadointercambista.model.destino.DestinoStorage;
@@ -31,23 +33,34 @@ import com.example.mapadointercambista.model.pacote.PacoteIntercambio;
 import com.example.mapadointercambista.model.pacote.PacoteStorage;
 import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
+import com.example.mapadointercambista.network.ApiClient;
+import com.example.mapadointercambista.util.AgenciaImageUtils;
 import com.example.mapadointercambista.util.AppSettingsUtils;
 import com.example.mapadointercambista.util.InputSecurityUtils;
 import com.example.mapadointercambista.util.ImageUtils;
+import com.example.mapadointercambista.util.PacoteApiMapper;
 import com.example.mapadointercambista.util.TimeUtils;
 import com.example.mapadointercambista.util.TransitionHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class DetalheDestinoActivity extends AppCompatActivity {
 
     private DestinoStorage destinoStorage;
     private SessionManager sessionManager;
+    private PacoteStorage pacoteStorage;
     private Destino destinoAtual;
 
     private ImageView imagem;
@@ -77,9 +90,20 @@ public class DetalheDestinoActivity extends AppCompatActivity {
     private TextView textoResumoPacotesRelacionadosDestino;
     private TextView textoVazioPacotesRelacionadosDestino;
     private TextView textoVerTodosPacotesRelacionados;
+    private View cardAgenciasParceirasDestino;
+    private View containerAgenciasParceirasDestino;
+    private TextView textoResumoAgenciasParceirasDestino;
+    private TextView textoVazioAgenciasParceirasDestino;
+    private View[] containersAgencia;
+    private View[] espacosAgencia;
+    private ImageView[] logosAgencia;
+    private TextView[] textosAgencia;
 
     private PacoteAdapter pacotesRelacionadosAdapter;
     private final List<PacoteIntercambio> pacotesRelacionados = new ArrayList<>();
+    private final List<String> agenciasDisponiveisDestino = new ArrayList<>();
+    private boolean carregandoPacotesApi = false;
+    private boolean pacotesApiConsultados = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -93,6 +117,7 @@ public class DetalheDestinoActivity extends AppCompatActivity {
         destinoStorage = new DestinoStorage(this);
         sessionManager = new SessionManager(this);
         favoritosStorage = new FavoritosStorage(this);
+        pacoteStorage = new PacoteStorage(this);
 
         Destino destinoRecebido = (Destino) getIntent().getSerializableExtra("destino");
         if (destinoRecebido != null && destinoRecebido.getId() != null) {
@@ -126,6 +151,29 @@ public class DetalheDestinoActivity extends AppCompatActivity {
         textoResumoPacotesRelacionadosDestino = findViewById(R.id.textoResumoPacotesRelacionadosDestino);
         textoVazioPacotesRelacionadosDestino = findViewById(R.id.textoVazioPacotesRelacionadosDestino);
         textoVerTodosPacotesRelacionados = findViewById(R.id.textoVerTodosPacotesRelacionados);
+        cardAgenciasParceirasDestino = findViewById(R.id.cardAgenciasParceirasDestino);
+        containerAgenciasParceirasDestino = findViewById(R.id.containerAgenciasParceirasDestino);
+        textoResumoAgenciasParceirasDestino = findViewById(R.id.textoResumoAgenciasParceirasDestino);
+        textoVazioAgenciasParceirasDestino = findViewById(R.id.textoVazioAgenciasParceirasDestino);
+        containersAgencia = new View[]{
+                findViewById(R.id.containerAgencia1),
+                findViewById(R.id.containerAgencia2),
+                findViewById(R.id.containerAgencia3)
+        };
+        espacosAgencia = new View[]{
+                findViewById(R.id.espacoAgencia1),
+                findViewById(R.id.espacoAgencia2)
+        };
+        logosAgencia = new ImageView[]{
+                findViewById(R.id.logoAgencia1),
+                findViewById(R.id.logoAgencia2),
+                findViewById(R.id.logoAgencia3)
+        };
+        textosAgencia = new TextView[]{
+                findViewById(R.id.textoAgencia1),
+                findViewById(R.id.textoAgencia2),
+                findViewById(R.id.textoAgencia3)
+        };
 
         listaAvaliacoes.setLayoutManager(new LinearLayoutManager(this));
         listaAvaliacoes.setHasFixedSize(false);
@@ -135,7 +183,7 @@ public class DetalheDestinoActivity extends AppCompatActivity {
         avaliacaoAdapter = new AvaliacaoDestinoAdapter(
                 this,
                 destinoAtual.getId(),
-                destinoAtual.getAgencias() != null ? destinoAtual.getAgencias() : new ArrayList<>(),
+                agenciasDisponiveisDestino,
                 avaliacoesExibidas
         );
         listaAvaliacoes.setAdapter(avaliacaoAdapter);
@@ -208,15 +256,6 @@ public class DetalheDestinoActivity extends AppCompatActivity {
 
         BottomNavigationView bottomNav = findViewById(R.id.bottomNavigation);
         NavigationHelper.configurarBottomNavigation(this, bottomNav, R.id.nav_mundo);
-
-        findViewById(R.id.containerAgencia1).setOnClickListener(v ->
-                Toast.makeText(this, "Explore Abroad", Toast.LENGTH_SHORT).show());
-
-        findViewById(R.id.containerAgencia2).setOnClickListener(v ->
-                Toast.makeText(this, "Journey Hub", Toast.LENGTH_SHORT).show());
-
-        findViewById(R.id.containerAgencia3).setOnClickListener(v ->
-                Toast.makeText(this, "Gateway Exchange", Toast.LENGTH_SHORT).show());
 
         textoVerTodosPacotesRelacionados.setOnClickListener(v -> {
             if (destinoAtual == null) {
@@ -341,21 +380,25 @@ public class DetalheDestinoActivity extends AppCompatActivity {
     }
 
     private void carregarPacotesRelacionados() {
+        atualizarPacotesRelacionados(pacoteStorage.carregarPacotes());
+        carregarPacotesApiSeNecessario();
+    }
+
+    private void atualizarPacotesRelacionados(List<PacoteIntercambio> todosPacotes) {
         pacotesRelacionados.clear();
 
         if (destinoAtual == null || destinoAtual.getId() == null) {
             atualizarEstadoPacotesRelacionados();
+            atualizarAgenciasParceiras();
             return;
         }
 
-        List<PacoteIntercambio> todosPacotes = new PacoteStorage(this).carregarPacotes();
-
         for (PacoteIntercambio pacote : todosPacotes) {
-            if (pacote == null || pacote.getDestinoId() == null) {
+            if (pacote == null || !pacote.isAtivo()) {
                 continue;
             }
 
-            if (pacote.getDestinoId().equalsIgnoreCase(destinoAtual.getId())) {
+            if (pacoteCorrespondeDestino(pacote)) {
                 pacotesRelacionados.add(pacote);
             }
         }
@@ -363,7 +406,102 @@ public class DetalheDestinoActivity extends AppCompatActivity {
         Collections.sort(pacotesRelacionados, (a, b) -> Float.compare(b.getNota(), a.getNota()));
 
         pacotesRelacionadosAdapter.notifyDataSetChanged();
+        atualizarAgenciasParceiras();
         atualizarEstadoPacotesRelacionados();
+    }
+
+    private void carregarPacotesApiSeNecessario() {
+        if (carregandoPacotesApi || pacotesApiConsultados) {
+            return;
+        }
+
+        carregandoPacotesApi = true;
+
+        ApiClient.getApiService(this)
+                .getPacotes()
+                .enqueue(new Callback<List<DestinoResponseDto>>() {
+                    @Override
+                    public void onResponse(Call<List<DestinoResponseDto>> call,
+                                           Response<List<DestinoResponseDto>> response) {
+                        carregandoPacotesApi = false;
+                        pacotesApiConsultados = true;
+
+                        if (!response.isSuccessful() || response.body() == null) {
+                            return;
+                        }
+
+                        List<PacoteIntercambio> pacotesApi = PacoteApiMapper.mapearLista(response.body());
+                        List<PacoteIntercambio> pacotesMesclados = mesclarPacotesComLocais(pacotesApi);
+                        pacoteStorage.salvarPacotes(pacotesMesclados);
+                        atualizarPacotesRelacionados(pacotesMesclados);
+                    }
+
+                    @Override
+                    public void onFailure(Call<List<DestinoResponseDto>> call, Throwable t) {
+                        carregandoPacotesApi = false;
+                        pacotesApiConsultados = true;
+                    }
+                });
+    }
+
+    private List<PacoteIntercambio> mesclarPacotesComLocais(List<PacoteIntercambio> pacotesApi) {
+        Map<String, PacoteIntercambio> mapa = new LinkedHashMap<>();
+        List<PacoteIntercambio> locais = pacoteStorage.carregarPacotes();
+        Map<String, PacoteIntercambio> locaisPorId = new LinkedHashMap<>();
+
+        for (PacoteIntercambio local : locais) {
+            if (local != null && local.getId() != null) {
+                locaisPorId.put(local.getId(), local);
+            }
+        }
+
+        if (pacotesApi != null) {
+            for (PacoteIntercambio pacoteApi : pacotesApi) {
+                if (pacoteApi == null || pacoteApi.getId() == null) {
+                    continue;
+                }
+
+                PacoteIntercambio pacoteLocal = locaisPorId.get(pacoteApi.getId());
+                if (pacoteLocal != null) {
+                    aplicarDadosLocaisNoPacoteApi(pacoteApi, pacoteLocal);
+                }
+
+                mapa.put(pacoteApi.getId(), pacoteApi);
+            }
+        }
+
+        for (PacoteIntercambio local : locais) {
+            if (local == null || local.getId() == null || mapa.containsKey(local.getId())) {
+                continue;
+            }
+
+            mapa.put(local.getId(), local);
+        }
+
+        return new ArrayList<>(mapa.values());
+    }
+
+    private void aplicarDadosLocaisNoPacoteApi(PacoteIntercambio pacoteApi,
+                                               PacoteIntercambio pacoteLocal) {
+        if (pacoteApi == null || pacoteLocal == null) {
+            return;
+        }
+
+        if ((pacoteApi.getListaAvaliacoes() == null || pacoteApi.getListaAvaliacoes().isEmpty())
+                && pacoteLocal.getListaAvaliacoes() != null
+                && !pacoteLocal.getListaAvaliacoes().isEmpty()) {
+            pacoteApi.setListaAvaliacoes(pacoteLocal.getListaAvaliacoes());
+        }
+
+        if (pacoteApi.getImagemUri().isEmpty() && !pacoteLocal.getImagemUri().isEmpty()) {
+            pacoteApi.setImagemUri(pacoteLocal.getImagemUri());
+        }
+
+        if (pacoteApi.getAgenciaFotoUri().isEmpty() && !pacoteLocal.getAgenciaFotoUri().isEmpty()) {
+            pacoteApi.setAgenciaFotoUri(pacoteLocal.getAgenciaFotoUri());
+        }
+
+        pacoteApi.setVisualizacoes(Math.max(pacoteApi.getVisualizacoes(), pacoteLocal.getVisualizacoes()));
     }
 
     private void atualizarEstadoPacotesRelacionados() {
@@ -386,6 +524,164 @@ public class DetalheDestinoActivity extends AppCompatActivity {
                         ? "1 pacote encontrado para este destino"
                         : quantidade + " pacotes encontrados para este destino"
         );
+    }
+
+    private void atualizarAgenciasParceiras() {
+        Map<String, AgenciaParceira> agencias = new LinkedHashMap<>();
+
+        for (PacoteIntercambio pacote : pacotesRelacionados) {
+            if (pacote == null || !pacote.isAtivo()) {
+                continue;
+            }
+
+            String nomeAgencia = textoSeguro(pacote.getAgenciaNome(), "Agência parceira");
+            String username = textoSeguro(pacote.getAgenciaUsername(), "");
+            String email = textoSeguro(pacote.getAgenciaEmail(), "");
+            String foto = textoSeguro(pacote.getAgenciaFotoUri(), "");
+
+            String chave = !username.isEmpty()
+                    ? "u:" + username.toLowerCase(Locale.ROOT)
+                    : (!email.isEmpty()
+                    ? "e:" + email.toLowerCase(Locale.ROOT)
+                    : "n:" + nomeAgencia.toLowerCase(Locale.ROOT));
+
+            AgenciaParceira existente = agencias.get(chave);
+            if (existente == null) {
+                agencias.put(chave, new AgenciaParceira(nomeAgencia, username, email, foto));
+            } else if (existente.fotoUri.isEmpty() && !foto.isEmpty()) {
+                existente.fotoUri = foto;
+            }
+        }
+
+        agenciasDisponiveisDestino.clear();
+
+        List<AgenciaParceira> listaAgencias = new ArrayList<>(agencias.values());
+        for (AgenciaParceira agencia : listaAgencias) {
+            agenciasDisponiveisDestino.add(agencia.nome);
+        }
+
+        for (int i = 0; i < containersAgencia.length; i++) {
+            containersAgencia[i].setVisibility(View.GONE);
+            containersAgencia[i].setOnClickListener(null);
+        }
+
+        for (View espaco : espacosAgencia) {
+            espaco.setVisibility(View.GONE);
+        }
+
+        int limite = Math.min(listaAgencias.size(), containersAgencia.length);
+        for (int i = 0; i < limite; i++) {
+            AgenciaParceira agencia = listaAgencias.get(i);
+            containersAgencia[i].setVisibility(View.VISIBLE);
+            textosAgencia[i].setText(agencia.nome);
+            AgenciaImageUtils.carregarImagemAgencia(this, logosAgencia[i], agencia.fotoUri);
+            containersAgencia[i].setOnClickListener(v -> abrirAgenciaParceira(agencia));
+
+            if (i > 0 && i - 1 < espacosAgencia.length) {
+                espacosAgencia[i - 1].setVisibility(View.VISIBLE);
+            }
+        }
+
+        boolean vazio = listaAgencias.isEmpty();
+        containerAgenciasParceirasDestino.setVisibility(vazio ? View.GONE : View.VISIBLE);
+        textoVazioAgenciasParceirasDestino.setVisibility(vazio ? View.VISIBLE : View.GONE);
+        cardAgenciasParceirasDestino.setVisibility(View.VISIBLE);
+
+        if (vazio) {
+            textoResumoAgenciasParceirasDestino.setText(
+                    "Agências aparecerão aqui quando houver pacotes ativos vinculados."
+            );
+            return;
+        }
+
+        textoResumoAgenciasParceirasDestino.setText(
+                listaAgencias.size() == 1
+                        ? "1 agência possui pacote ativo para este destino"
+                        : listaAgencias.size() + " agências possuem pacotes ativos para este destino"
+        );
+    }
+
+    private void abrirAgenciaParceira(AgenciaParceira agencia) {
+        if (agencia == null || agencia.username.isEmpty()) {
+            Toast.makeText(this, "Perfil da agência indisponível no momento.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Intent intent = new Intent(this, AgenciaPublicaActivity.class);
+        intent.putExtra(AgenciaPublicaActivity.EXTRA_AGENCIA_USERNAME, agencia.username);
+        intent.putExtra(AgenciaPublicaActivity.EXTRA_AGENCIA_NOME, agencia.nome);
+        intent.putExtra(AgenciaPublicaActivity.EXTRA_AGENCIA_EMAIL, agencia.email);
+        intent.putExtra(AgenciaPublicaActivity.EXTRA_AGENCIA_FOTO, agencia.fotoUri);
+        startActivity(intent);
+        TransitionHelper.slideForward(this);
+    }
+
+    private boolean pacoteCorrespondeDestino(PacoteIntercambio pacote) {
+        if (pacote == null || destinoAtual == null) {
+            return false;
+        }
+
+        String destinoId = textoSeguro(destinoAtual.getId(), "");
+        String pacoteDestinoId = textoSeguro(pacote.getDestinoId(), "");
+
+        if (!destinoId.isEmpty() && destinoId.equalsIgnoreCase(pacoteDestinoId)) {
+            return true;
+        }
+
+        String cidadeDestino = normalizarBusca(extrairCidadeDestino(destinoAtual));
+        String cidadePacote = normalizarBusca(pacote.getCidade());
+
+        if (!cidadeDestino.isEmpty() && !cidadePacote.isEmpty() && cidadeDestino.equals(cidadePacote)) {
+            return true;
+        }
+
+        String paisDestino = normalizarBusca(destinoAtual.getPais());
+        String paisPacote = normalizarBusca(pacote.getPais());
+
+        return !paisDestino.isEmpty()
+                && paisDestino.equals(paisPacote)
+                && (cidadeDestino.isEmpty() || cidadePacote.isEmpty());
+    }
+
+    private String extrairCidadeDestino(Destino destino) {
+        if (destino == null) {
+            return "";
+        }
+
+        String nomeDestino = textoSeguro(destino.getNome(), "");
+        if (nomeDestino.contains("-")) {
+            return nomeDestino.substring(nomeDestino.lastIndexOf('-') + 1).trim();
+        }
+
+        if (nomeDestino.contains(",")) {
+            return nomeDestino.substring(0, nomeDestino.indexOf(',')).trim();
+        }
+
+        return nomeDestino;
+    }
+
+    private String normalizarBusca(String valor) {
+        String texto = InputSecurityUtils.sanitizeUserText(valor != null ? valor : "").trim();
+        if (texto.isEmpty()) {
+            return "";
+        }
+
+        String semAcento = Normalizer.normalize(texto, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "");
+        return semAcento.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim();
+    }
+
+    private List<String> obterAgenciasParaAvaliacao() {
+        if (agenciasDisponiveisDestino.isEmpty()) {
+            atualizarAgenciasParceiras();
+        }
+
+        List<String> agencias = new ArrayList<>(agenciasDisponiveisDestino);
+        if (agencias.isEmpty()) {
+            agencias.add("Agência não informada");
+        }
+
+        return agencias;
     }
 
     private void carregarAvaliacoes() {
@@ -415,9 +711,7 @@ public class DetalheDestinoActivity extends AppCompatActivity {
         RatingBar ratingBar = view.findViewById(R.id.ratingNovaAvaliacao);
         Spinner spinnerAgencia = view.findViewById(R.id.spinnerAgenciaAvaliacao);
 
-        List<String> agencias = destinoAtual.getAgencias() != null
-                ? destinoAtual.getAgencias()
-                : new ArrayList<>();
+        List<String> agencias = obterAgenciasParaAvaliacao();
 
         ArrayAdapter<String> spinnerAdapter = new ArrayAdapter<>(
                 this,
@@ -441,7 +735,7 @@ public class DetalheDestinoActivity extends AppCompatActivity {
                     float nota = ratingBar.getRating();
                     String agencia = spinnerAgencia.getSelectedItem() != null
                             ? spinnerAgencia.getSelectedItem().toString()
-                            : "";
+                            : "Agência não informada";
 
                     if (InputSecurityUtils.isNullOrBlank(mensagem)) {
                         Toast.makeText(this, "Digite sua avaliação.", Toast.LENGTH_SHORT).show();
@@ -455,11 +749,6 @@ public class DetalheDestinoActivity extends AppCompatActivity {
 
                     if (nota <= 0) {
                         Toast.makeText(this, "Selecione uma nota em estrelas.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-
-                    if (InputSecurityUtils.isNullOrBlank(agencia)) {
-                        Toast.makeText(this, "Selecione uma agência.", Toast.LENGTH_SHORT).show();
                         return;
                     }
 
@@ -503,5 +792,19 @@ public class DetalheDestinoActivity extends AppCompatActivity {
     private String textoSeguro(String valor, String fallback) {
         String texto = InputSecurityUtils.sanitizeUserText(valor != null ? valor : "");
         return texto.isEmpty() ? fallback : texto;
+    }
+
+    private static class AgenciaParceira {
+        final String nome;
+        final String username;
+        final String email;
+        String fotoUri;
+
+        AgenciaParceira(String nome, String username, String email, String fotoUri) {
+            this.nome = nome != null ? nome : "";
+            this.username = username != null ? username : "";
+            this.email = email != null ? email : "";
+            this.fotoUri = fotoUri != null ? fotoUri : "";
+        }
     }
 }

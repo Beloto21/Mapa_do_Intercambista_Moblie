@@ -12,8 +12,10 @@ import com.example.mapadointercambista.R;
 import com.example.mapadointercambista.dto.response.IntercambistaResponseDto;
 import com.example.mapadointercambista.model.forum.ForumStorage;
 import com.example.mapadointercambista.model.forum.PostForum;
+import com.example.mapadointercambista.model.user.SessionManager;
 import com.example.mapadointercambista.navigation.NavigationHelper;
 import com.example.mapadointercambista.network.ApiClient;
+import com.example.mapadointercambista.util.AppSettingsUtils;
 import com.example.mapadointercambista.util.AvatarImageUtils;
 import com.example.mapadointercambista.util.ForumApiMapper;
 import com.example.mapadointercambista.util.TransitionHelper;
@@ -29,6 +31,7 @@ import retrofit2.Response;
 public class IntercambistaPublicaActivity extends AppCompatActivity {
 
     public static final String EXTRA_USERNAME = "extra_username_intercambista";
+    public static final String EXTRA_EMAIL = "extra_email_intercambista";
     public static final String EXTRA_NOME = "extra_nome_intercambista";
     public static final String EXTRA_FOTO = "extra_foto_intercambista";
 
@@ -41,8 +44,10 @@ public class IntercambistaPublicaActivity extends AppCompatActivity {
     private TextView textoStatusPerfilPublico;
 
     private String username = "";
+    private String email = "";
     private String nome = "";
     private String foto = "";
+    private SessionManager sessionManager;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,6 +56,8 @@ public class IntercambistaPublicaActivity extends AppCompatActivity {
         setContentView(R.layout.activity_intercambista_publica);
 
         aplicarModoPadrao();
+        AppSettingsUtils.aplicarPreferencias(this);
+        sessionManager = new SessionManager(this);
         lerExtras();
         inicializarViews();
         preencherDadosLocais();
@@ -65,12 +72,20 @@ public class IntercambistaPublicaActivity extends AppCompatActivity {
         NavigationHelper.configurarBottomNavigation(this, bottomNav, R.id.nav_forum);
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        aplicarModoPadrao();
+        AppSettingsUtils.aplicarPreferencias(this);
+    }
+
     private void lerExtras() {
         if (getIntent() == null) {
             return;
         }
 
         username = textoSeguro(getIntent().getStringExtra(EXTRA_USERNAME));
+        email = textoSeguro(getIntent().getStringExtra(EXTRA_EMAIL));
         nome = textoSeguro(getIntent().getStringExtra(EXTRA_NOME));
         foto = textoSeguro(getIntent().getStringExtra(EXTRA_FOTO));
     }
@@ -86,6 +101,11 @@ public class IntercambistaPublicaActivity extends AppCompatActivity {
     }
 
     private void preencherDadosLocais() {
+        if (isPerfilDoUsuarioLogado() && !AppSettingsUtils.perfilPublicoVisivel(this)) {
+            preencherPerfilPrivado();
+            return;
+        }
+
         String nomeExibicao = !nome.isEmpty() ? nome : "Intercambista";
 
         textoNomePerfilPublico.setText(nomeExibicao);
@@ -107,7 +127,8 @@ public class IntercambistaPublicaActivity extends AppCompatActivity {
     }
 
     private void carregarDadosApiSePossivel() {
-        if (username.isEmpty()) {
+        if (username.isEmpty()
+                || (isPerfilDoUsuarioLogado() && !AppSettingsUtils.perfilPublicoVisivel(this))) {
             return;
         }
 
@@ -174,6 +195,28 @@ public class IntercambistaPublicaActivity extends AppCompatActivity {
 
         textoPostsPerfilPublico.setText(String.valueOf(posts));
         textoAvaliacoesPerfilPublico.setText("—");
+    }
+
+    private void preencherPerfilPrivado() {
+        textoNomePerfilPublico.setText("Perfil privado");
+        textoUsernamePerfilPublico.setText("");
+        textoDescricaoPerfilPublico.setText("Este intercambista optou por manter o perfil mais reservado.");
+        textoStatusPerfilPublico.setText("Privado");
+        textoPostsPerfilPublico.setText("—");
+        textoAvaliacoesPerfilPublico.setText("—");
+        imagemPerfilPublico.setImageResource(R.drawable.ic_user);
+    }
+
+    private boolean isPerfilDoUsuarioLogado() {
+        if (sessionManager == null || !sessionManager.estaLogado() || sessionManager.isContaAgencia()) {
+            return false;
+        }
+
+        String emailLogado = textoSeguro(sessionManager.getEmailUsuario());
+        String usernameLogado = textoSeguro(sessionManager.getUsernameUsuario());
+
+        return (!email.isEmpty() && email.equalsIgnoreCase(emailLogado))
+                || (!username.isEmpty() && username.equalsIgnoreCase(usernameLogado));
     }
 
     private String textoSeguro(String valor) {

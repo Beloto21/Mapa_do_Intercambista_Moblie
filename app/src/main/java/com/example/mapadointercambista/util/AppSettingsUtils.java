@@ -28,6 +28,7 @@ public final class AppSettingsUtils {
     public static final String KEY_IDIOMA = "idioma";
     public static final String KEY_NOTIFICACOES = "notificacoes";
     public static final String KEY_ACESSIBILIDADE = "acessibilidade";
+    public static final String KEY_PERFIL_VISIVEL = "perfil_visivel";
     public static final String KEY_MOSTRAR_EMAIL = "mostrar_email";
     public static final String KEY_BLOQUEAR_SCREENSHOT = "bloquear_screenshot";
 
@@ -104,14 +105,20 @@ public final class AppSettingsUtils {
         if (ACESSIBILIDADE_ALTO_CONTRASTE.equals(acessibilidade)) {
             activity.getWindow().setStatusBarColor(Color.BLACK);
             activity.getWindow().setNavigationBarColor(Color.BLACK);
+            aplicarContrasteTexto(content, true);
         } else {
             activity.getWindow().setStatusBarColor(Color.TRANSPARENT);
             activity.getWindow().setNavigationBarColor(Color.TRANSPARENT);
+            aplicarContrasteTexto(content, false);
         }
     }
 
     public static boolean deveMostrarEmail(Context context) {
         return context != null && getPrefs(context).getBoolean(KEY_MOSTRAR_EMAIL, false);
+    }
+
+    public static boolean perfilPublicoVisivel(Context context) {
+        return context == null || getPrefs(context).getBoolean(KEY_PERFIL_VISIVEL, true);
     }
 
     public static boolean notificacoesAtivas(Context context) {
@@ -130,6 +137,16 @@ public final class AppSettingsUtils {
 
         String notificacoes = getPrefs(context).getString(KEY_NOTIFICACOES, "todas");
         return "importantes".equals(notificacoes);
+    }
+
+    public static boolean reduzirMovimentos(Context context) {
+        if (context == null) {
+            return false;
+        }
+
+        String acessibilidade = getPrefs(context).getString(KEY_ACESSIBILIDADE, "padrao");
+        return ACESSIBILIDADE_TEXTO_AMPLIADO.equals(acessibilidade)
+                || ACESSIBILIDADE_ALTO_CONTRASTE.equals(acessibilidade);
     }
 
     public static String traduzir(Context context, String texto) {
@@ -311,6 +328,22 @@ public final class AppSettingsUtils {
         adicionar(traducoes, "Tente buscar por outro pacote, destino, agencia ou tema do forum", "Try another package, destination, agency, or forum topic", "Intenta buscar otro paquete, destino, agencia o tema del foro");
         adicionar(traducoes, "Nenhum favorito encontrado", "No favorite found", "No se encontro ningun favorito");
         adicionar(traducoes, "Abrir suporte", "Open support", "Abrir soporte");
+        adicionar(traducoes, "Acessibilidade", "Accessibility", "Accesibilidad");
+        adicionar(traducoes, "Ajuste leitura, contraste e intensidade das animacoes", "Adjust reading, contrast, and animation intensity", "Ajusta lectura, contraste e intensidad de las animaciones");
+        adicionar(traducoes, "Padrao", "Default", "Predeterminado");
+        adicionar(traducoes, "Texto maior e menos movimento", "Larger text and less motion", "Texto mas grande y menos movimiento");
+        adicionar(traducoes, "Alto contraste e menos movimento", "High contrast and less motion", "Alto contraste y menos movimiento");
+        adicionar(traducoes, "Notificacoes", "Notifications", "Notificaciones");
+        adicionar(traducoes, "Todas", "All", "Todas");
+        adicionar(traducoes, "Todas as notificacoes comerciais", "All business notifications", "Todas las notificaciones comerciales");
+        adicionar(traducoes, "Somente importantes", "Important only", "Solo importantes");
+        adicionar(traducoes, "Nenhuma", "None", "Ninguna");
+        adicionar(traducoes, "Privacidade e protecao", "Privacy and protection", "Privacidad y proteccion");
+        adicionar(traducoes, "Protecao de tela", "Screen protection", "Proteccion de pantalla");
+        adicionar(traducoes, "Capturas permitidas", "Screenshots allowed", "Capturas permitidas");
+        adicionar(traducoes, "Bloquear capturas", "Block screenshots", "Bloquear capturas");
+        adicionar(traducoes, "Bloquear capturas e ocultar e-mail", "Block screenshots and hide email", "Bloquear capturas y ocultar e-mail");
+        adicionar(traducoes, "Protecao maxima", "Maximum protection", "Proteccion maxima");
 
         adicionar(traducoes, "Pacotes de intercambio", "Exchange packages", "Paquetes de intercambio");
         adicionar(traducoes, "Encontre experiencias, cursos e oportunidades oferecidas por agencias", "Find experiences, courses, and opportunities offered by agencies", "Encuentra experiencias, cursos y oportunidades ofrecidas por agencias");
@@ -523,5 +556,44 @@ public final class AppSettingsUtils {
         for (int i = 0; i < group.getChildCount(); i++) {
             aplicarEscalaTexto(group.getChildAt(i), escala);
         }
+    }
+
+    private static void aplicarContrasteTexto(View view, boolean altoContraste) {
+        if (view == null) {
+            return;
+        }
+
+        if (view instanceof TextView) {
+            TextView textView = (TextView) view;
+            Object tag = textView.getTag(R.id.tag_original_text_color);
+
+            if (altoContraste) {
+                if (!(tag instanceof Integer)) {
+                    textView.setTag(R.id.tag_original_text_color, textView.getCurrentTextColor());
+                }
+                int corOriginal = tag instanceof Integer
+                        ? (Integer) tag
+                        : textView.getCurrentTextColor();
+                textView.setTextColor(corClara(corOriginal) ? Color.WHITE : Color.BLACK);
+            } else if (tag instanceof Integer) {
+                textView.setTextColor((Integer) tag);
+            }
+        }
+
+        if (!(view instanceof ViewGroup)) {
+            return;
+        }
+
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            aplicarContrasteTexto(group.getChildAt(i), altoContraste);
+        }
+    }
+
+    private static boolean corClara(int color) {
+        int r = Color.red(color);
+        int g = Color.green(color);
+        int b = Color.blue(color);
+        return (r * 299 + g * 587 + b * 114) / 1000 > 180;
     }
 }

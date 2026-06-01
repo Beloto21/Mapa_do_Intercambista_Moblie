@@ -4,6 +4,7 @@
     android:id="@+id/main"
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/background_secondary">
@@ -86,7 +87,7 @@
                             android:id="@+id/nomeDestino"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Inglaterra - Oxford"
+                            tools:text="Destino"
                             android:textColor="@color/text_on_primary"
                             android:textSize="28sp"
                             android:textStyle="bold"
@@ -154,7 +155,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:gravity="center"
-                            android:text="Inglaterra"
+                            tools:text="Pais"
                             android:textColor="@color/text_primary"
                             android:textSize="14sp"
                             android:textStyle="bold" />
@@ -200,7 +201,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:gravity="center"
-                            android:text="Inglês"
+                            tools:text="Idioma"
                             android:textColor="@color/text_primary"
                             android:textSize="14sp"
                             android:textStyle="bold" />
@@ -245,7 +246,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:gravity="center"
-                            android:text="Libra"
+                            tools:text="Moeda"
                             android:textColor="@color/text_primary"
                             android:textSize="14sp"
                             android:textStyle="bold" />
@@ -282,7 +283,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:maxLines="4"
-                        android:text="Descrição do destino"
+                        tools:text="Descricao do destino"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:lineSpacingExtra="2dp" />
@@ -302,6 +303,7 @@
 
             <!-- Agências -->
             <androidx.cardview.widget.CardView
+                android:id="@+id/cardAgenciasParceirasDestino"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -322,6 +324,7 @@
                         style="@style/TextSectionTitle" />
 
                     <TextView
+                        android:id="@+id/textoResumoAgenciasParceirasDestino"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
@@ -329,9 +332,11 @@
                         style="@style/TextBodySecondary" />
 
                     <LinearLayout
+                        android:id="@+id/containerAgenciasParceirasDestino"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
+                        android:visibility="gone"
                         android:gravity="center"
                         android:orientation="horizontal"
                         android:weightSum="3">
@@ -341,6 +346,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:visibility="gone"
                             android:gravity="center"
                             android:orientation="vertical"
                             android:padding="8dp"
@@ -360,21 +366,24 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="8dp"
                                 android:gravity="center"
-                                android:text="Explore Abroad"
                                 android:textColor="@color/text_primary"
                                 android:textSize="12sp"
-                                android:textStyle="bold" />
+                                android:textStyle="bold"
+                                tools:text="Agencia parceira" />
                         </LinearLayout>
 
                         <Space
+                            android:id="@+id/espacoAgencia1"
                             android:layout_width="10dp"
-                            android:layout_height="1dp" />
+                            android:layout_height="1dp"
+                            android:visibility="gone" />
 
                         <LinearLayout
                             android:id="@+id/containerAgencia2"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:visibility="gone"
                             android:gravity="center"
                             android:orientation="vertical"
                             android:padding="8dp"
@@ -394,21 +403,24 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="8dp"
                                 android:gravity="center"
-                                android:text="Journey Hub"
                                 android:textColor="@color/text_primary"
                                 android:textSize="12sp"
-                                android:textStyle="bold" />
+                                android:textStyle="bold"
+                                tools:text="Agencia parceira" />
                         </LinearLayout>
 
                         <Space
+                            android:id="@+id/espacoAgencia2"
                             android:layout_width="10dp"
-                            android:layout_height="1dp" />
+                            android:layout_height="1dp"
+                            android:visibility="gone" />
 
                         <LinearLayout
                             android:id="@+id/containerAgencia3"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:visibility="gone"
                             android:gravity="center"
                             android:orientation="vertical"
                             android:padding="8dp"
@@ -428,13 +440,23 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="8dp"
                                 android:gravity="center"
-                                android:text="Gateway Exchange"
                                 android:textColor="@color/text_primary"
                                 android:textSize="12sp"
-                                android:textStyle="bold" />
+                                android:textStyle="bold"
+                                tools:text="Agencia parceira" />
                         </LinearLayout>
 
                     </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/textoVazioAgenciasParceirasDestino"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="Ainda não há agências com pacotes ativos para este destino."
+                        android:textColor="@color/text_secondary"
+                        android:textSize="14sp"
+                        android:visibility="gone" />
 
                 </LinearLayout>
 
@@ -552,7 +574,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="0 avaliações"
+                                tools:text="0 avaliacoes"
                                 style="@style/TextBodySecondary" />
                         </LinearLayout>
 

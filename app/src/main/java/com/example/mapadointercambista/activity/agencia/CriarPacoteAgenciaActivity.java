@@ -413,7 +413,7 @@ public class CriarPacoteAgenciaActivity extends AppCompatActivity {
         BigDecimal precoApi = extrairPrecoBigDecimal(preco);
 
         if (precoApi == null || precoApi.compareTo(BigDecimal.ZERO) <= 0) {
-            inputPrecoPacote.setError("Digite um preço válido. Ex: 12500 ou R$ 12.500");
+            inputPrecoPacote.setError("Digite um preco valido. Ex: 12500 ou R$ 12.500,00");
             inputPrecoPacote.requestFocus();
             return;
         }
